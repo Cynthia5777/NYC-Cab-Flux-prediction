@@ -1,0 +1,10 @@
+pandas>=2.0
+pyarrow>=14
+duckdb>=1.0
+geopandas>=0.14
+shapely>=2.0
+pyogrio>=0.7
+holidays>=0.40
+numpy
+scikit-learn
+xgboost
