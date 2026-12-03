@@ -6,3 +6,17 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
 * `scripts/` – data download and preparation (see `data/README.md`)
 * `data/processed/` – hourly zone panels for yellow, green, FHV and high-volume FHV (Uber/Lyft) trips,
   2023–2024, plus weather, holiday calendar, zone metadata and zone adjacency
+
+## Modelling code (`nyc_flux/`)
+
+* `nyc_flux/features.py` – `build_features(service)` builds the zone × hour feature table
+  (target `y = log1p(next-hour pickups)`, calendar, lags 1/2/3/24/168 h, rolling means and trend,
+  neighbouring-zone demand, weather, recent drop-offs, congestion, cross-service demand).
+  Feature groups are listed in `FEATURE_GROUPS`; known recording gaps in `DATA_GAPS`.
+* `nyc_flux/cv.py` – expanding-window folds from the brief (train Jan–Jun → validate Jul, …,
+  Jan–Oct → Nov 2023; final test 2024), 168 h purge gap, `evaluate(model, df, cols)` with
+  RMSE / MAE / MASE, timing and memory, and `breakdown()` by borough, hour, demand level and busy periods.
+* `nyc_flux/baselines.py` – historical mean, seasonal naive and last-value forecasters.
+* `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV.
+
+Feature tables are cached in `data/features/` (git-ignored); delete it or pass `refresh=True` to rebuild.
