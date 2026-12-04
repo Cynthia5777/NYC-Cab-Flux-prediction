@@ -37,16 +37,25 @@ normal): a recording gap, not real demand. For hours listed in :data:`DATA_GAPS`
 * every *feature* that reads a gap hour sees the value of the same hour one
   week earlier instead (chained further back if that hour is also a gap).
   This seasonal fill is identical for all models, keeps the feature table free
-  of artificial NaN, and ``yellow_gap_imputed`` = 1 marks rows whose lag /
-  rolling / neighbour / drop-off / congestion / cross features read a filled
-  hour, so their effect can be checked.
+  of artificial NaN, and ``imputed`` = 1 marks rows whose lag / rolling /
+  neighbour / drop-off / congestion / cross features read a filled hour, so
+  their effect can be checked.
 
-DST artefacts
--------------
-Timestamps are naive local time: the spring-forward hour has no trips (0) and
-the fall-back hour holds two real hours of trips. These target hours
-(:data:`DST_HOURS`) are flagged ``is_dst_anomaly`` and excluded from training
-and evaluation targets by :func:`nyc_flux.cv.evaluate`.
+DST artefacts (all services)
+----------------------------
+Timestamps are naive local time, so the panel has two artefacts per year,
+fixed at panel level before any feature is computed:
+
+* Spring-forward hours (:data:`DST_SPRING_HOURS`) do not exist (0 trips). They
+  are treated exactly like a data gap: never a target, seasonally filled for
+  features, counted in ``imputed``.
+* Fall-back hours (:data:`DST_FALL_HOURS`) contain two clock hours of trips.
+  Pickups and drop-offs are halved (average durations/distances are left as
+  is) so that the doubled count does not leak into ``lag_24`` / ``lag_168`` /
+  rolling features of later rows; the hour itself is still excluded as a target.
+
+Both kinds are flagged ``is_dst_anomaly`` and excluded from training and
+scoring by :func:`nyc_flux.cv.evaluate`.
 
 Statistics that are *estimated* from data (scalers, imputers, one-hot levels)
 are deliberately not computed here: they belong in a model pipeline that is fit
@@ -76,8 +85,9 @@ DATA_GAPS: dict[str, list[tuple[str, str]]] = {
 }
 
 # Naive-local-time DST artefacts: spring-forward hour (0 trips) and fall-back hour (doubled).
-DST_HOURS = ["2023-03-12 02:00", "2024-03-10 02:00", "2023-11-05 01:00", "2024-11-03 01:00"]
-GAP_FLAG_SERVICE = "yellow"  # the only service with a known gap; name of the flag column
+DST_SPRING_HOURS = ["2023-03-12 02:00", "2024-03-10 02:00"]  # non-existent hour, 0 trips
+DST_FALL_HOURS = ["2023-11-05 01:00", "2024-11-03 01:00"]    # two clock hours merged into one
+DST_HOURS = DST_SPRING_HOURS + DST_FALL_HOURS
 
 LAGS = (1, 2, 3, 24, 168)
 SHORT_WINDOW = 3      # hours: short-term level (reacts within a few hours)
@@ -99,7 +109,7 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "dropoffs": ["drop_lag_1", "drop_sum_3"],
     "congestion": ["dur_mean_3", "city_dur_mean_3", "city_speed_mph_3"],
     "cross": ["x_lag_1", "x_lag_24", "x_roll_mean_3"],
-    "data_quality": ["yellow_gap_imputed"],
+    "data_quality": ["imputed"],
 }
 # Columns that a linear model should one-hot encode rather than treat as numbers.
 CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month"]
@@ -138,8 +148,8 @@ def _wide(panel: pd.DataFrame, col: str) -> pd.DataFrame:
 
 
 def gap_mask(service: str, hours: pd.DatetimeIndex) -> np.ndarray:
-    """Boolean array: True for hours inside a known recording gap of ``service``."""
-    m = np.zeros(len(hours), dtype=bool)
+    """True for hours with no usable data: recording gaps of ``service`` and spring-forward hours."""
+    m = np.asarray(hours.isin(pd.to_datetime(DST_SPRING_HOURS)), dtype=bool).copy()
     for start, end in DATA_GAPS.get(service, []):
         m |= (hours >= pd.Timestamp(start)) & (hours < pd.Timestamp(end))
     return m
@@ -162,6 +172,10 @@ def _load_wide(service: str, cols: list[str], data_dir) -> dict[str, pd.DataFram
     """Wide (hours x zones) frames of a service, gap hours seasonally filled (for features only)."""
     panel = load_panel(service, data_dir)
     out = {c: _wide(panel, c) for c in cols}
+    fall = out[cols[0]].index.isin(pd.to_datetime(DST_FALL_HOURS))
+    for c in ("pickups", "dropoffs"):
+        if c in out:
+            out[c].loc[fall] = out[c].loc[fall] / 2.0
     gap = gap_mask(service, out[cols[0]].index)
     if gap.any():
         out = {c: _seasonal_fill(w, gap) for c, w in out.items()}
@@ -326,14 +340,15 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["ts"] = np.repeat(hours.to_numpy(), n_z)
     cols["zone_id"] = np.tile(zone_ids, n_h)
     own_gap = gap_mask(service, hours)
-    cols["pickups"] = np.where(np.repeat(own_gap, n_z), np.nan, _long(pick))  # raw counts, NaN in gaps
+    # Counts as observed (fall-back hours halved), NaN in gaps.
+    cols["pickups"] = np.where(np.repeat(own_gap, n_z), np.nan, _long(pick))
     cols["y"] = np.log1p(cols["pickups"])
     cols["is_data_gap"] = np.repeat(own_gap, n_z)
     cols["is_dst_anomaly"] = np.repeat(hours.isin(pd.to_datetime(DST_HOURS)), n_z)
-    used = {service, cross_with} - {None}
-    flag_gap = gap_mask(GAP_FLAG_SERVICE, hours) if GAP_FLAG_SERVICE in used else np.zeros(n_h, bool)
-    reads = _reads_gap(flag_gap, weekly=(service == GAP_FLAG_SERVICE))
-    cols["yellow_gap_imputed"] = np.repeat(reads.astype("int8"), n_z)
+    reads = _reads_gap(own_gap, weekly=True)
+    if cross_with:
+        reads |= _reads_gap(gap_mask(cross_with, hours), weekly=False)
+    cols["imputed"] = np.repeat(reads.astype("int8"), n_z)
 
     # --- calendar of the target hour (known in advance) --------------------
     cal = pd.read_csv(data_dir / "calendar_hourly.csv", parse_dates=["ts"]).set_index("ts")
@@ -415,7 +430,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     df = pd.DataFrame(cols)
     df["zone_id"] = df["zone_id"].astype("int16")
     df["borough"] = pd.Categorical(df["zone_id"].map(zones["borough"]))
-    for c in ["hour", "dow", "month", "is_weekend", "yellow_gap_imputed", *EVENT_COLUMNS]:
+    for c in ["hour", "dow", "month", "is_weekend", "imputed", *EVENT_COLUMNS]:
         df[c] = df[c].astype("int8")
     float_cols = [c for c in df.columns if df[c].dtype == "float64" and c not in ("y",)]
     df[float_cols] = df[float_cols].astype("float32")
