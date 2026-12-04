@@ -8,14 +8,17 @@ covers all 24 hours of that day unless explicit hours are given.
 Holidays (feature group ``holidays``, part of the main model - the brief's "holidays")
 -------------------------------------------------------------------------------------
 * ``holiday_federal``            - federal holidays with broad closures (offices, schools).
-* ``holiday_partial_closure``    - government / school closures only: Columbus /
-  Indigenous Peoples' Day, Veterans Day (as observed), Election Day.
+* ``holiday_partial_closure``    - weekdays with government and/or public-school
+  closures while most businesses stay open: Columbus / Indigenous Peoples' Day,
+  Veterans Day (as observed), Election Day, plus the religious / cultural
+  holidays on which NYC public schools close (Lunar New Year, Good Friday,
+  Eid al-Fitr, Eid al-Adha, Rosh Hashanah, Yom Kippur, Diwali) when they fall on
+  a weekday. Weekend occurrences are dropped: schools are closed anyway and the
+  data show no effect (daily volume within ~5% of normal), so they would only
+  dilute the flag. On weekdays both kinds cut the 7-9 am peak by 5-30%.
 * ``holiday_eve_period``         - days around major holidays when commuting collapses
   but leisure travel peaks: Thanksgiving eve, Black Friday, Christmas Eve,
   Dec 26-30 and New Year's Eve.
-* ``holiday_religious_cultural`` - religious / cultural holidays on which NYC public
-  schools close (official school calendar): Lunar New Year, Good Friday,
-  Eid al-Fitr, Eid al-Adha, Rosh Hashanah, Yom Kippur, Diwali.
 
 Special events (feature group ``special_events``, NOT in the default feature set)
 -------------------------------------------------------------------------------
@@ -70,7 +73,9 @@ EVENT_GRIDLOCK_ALERT_DAY = [
     "2024-12-11", "2024-12-12", "2024-12-13", "2024-12-17", "2024-12-18", "2024-12-19",
 ]
 
-HOLIDAY_RELIGIOUS_CULTURAL = [
+# NYC public-school closure days for religious / cultural holidays (official school
+# calendar). Only the weekday ones enter holiday_partial_closure.
+RELIGIOUS_CULTURAL_DAYS = [
     "2023-01-22", "2024-02-10",              # Lunar New Year
     "2023-04-07", "2024-03-29",              # Good Friday
     "2023-04-21", "2024-04-10",              # Eid al-Fitr
@@ -100,10 +105,14 @@ EVENT_LARGE_PUBLIC_HOURS = [
     ("2024-12-31 18:00", "2024-12-31 23:00"),
 ]
 
-HOLIDAY_COLUMNS = ["holiday_federal", "holiday_partial_closure", "holiday_eve_period",
-                   "holiday_religious_cultural"]
+HOLIDAY_COLUMNS = ["holiday_federal", "holiday_partial_closure", "holiday_eve_period"]
 SPECIAL_EVENT_COLUMNS = ["event_un_general_assembly", "event_gridlock_alert_day", "event_large_public"]
 EVENT_COLUMNS = HOLIDAY_COLUMNS + SPECIAL_EVENT_COLUMNS   # every flag built by event_flags()
+
+
+def _weekdays(days) -> list[str]:
+    """Keep only the dates that fall on Monday-Friday."""
+    return [d for d in days if pd.Timestamp(d).dayofweek < 5]
 
 
 def _day_flag(hours: pd.DatetimeIndex, days) -> np.ndarray:
@@ -122,9 +131,8 @@ def event_flags(hours: pd.DatetimeIndex) -> pd.DataFrame:
     hours = pd.DatetimeIndex(hours)
     out = {
         "holiday_federal": _day_flag(hours, HOLIDAY_FEDERAL),
-        "holiday_partial_closure": _day_flag(hours, HOLIDAY_PARTIAL_CLOSURE),
+        "holiday_partial_closure": _day_flag(hours, HOLIDAY_PARTIAL_CLOSURE + _weekdays(RELIGIOUS_CULTURAL_DAYS)),
         "holiday_eve_period": _day_flag(hours, HOLIDAY_EVE_PERIOD),
-        "holiday_religious_cultural": _day_flag(hours, HOLIDAY_RELIGIOUS_CULTURAL),
         "event_un_general_assembly": _day_flag(hours, EVENT_UN_GENERAL_ASSEMBLY),
         "event_gridlock_alert_day": _day_flag(hours, EVENT_GRIDLOCK_ALERT_DAY),
         "event_large_public": (_day_flag(hours, EVENT_LARGE_PUBLIC_DAYS)

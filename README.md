@@ -16,7 +16,7 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
   features filled with the same hour one week earlier, flagged by `imputed`); DST spring-forward hours handled like gaps,
   fall-back hours halved, both excluded as targets.
 * `nyc_flux/calendar_events.py` – hand-curated NYC calendar for 2023–2024:
-  holidays (`holiday_federal`, `holiday_partial_closure`, `holiday_eve_period`, `holiday_religious_cultural`;
+  holidays (`holiday_federal`, `holiday_partial_closure`, `holiday_eve_period`;
   group `holidays`, in the main model) and special events (`event_un_general_assembly`,
   `event_gridlock_alert_day`, `event_large_public`; group `special_events`, only for the with/without experiment).
 * `nyc_flux/cv.py` – expanding-window folds from the brief (train Jan–Jun → validate Jul, …,
