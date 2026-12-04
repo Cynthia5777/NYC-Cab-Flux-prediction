@@ -23,6 +23,7 @@ Definitions in the hourly panels:
 * `dropoffs` – trips whose drop-off time falls in that hour and drop-off zone = `zone_id`.
 * `avg_duration_min` / `avg_distance_mi` – mean over trips *picked up* in that zone-hour with 1–180 min duration (NaN when no trips). Note: these are only fully known once the trips end, so lag them by ≥1 h before using as features.
 * `dropoff_speed_hourly` is keyed by **drop-off** time: trips ending in `[h, h+1)` are all known at `h+1`, so the hour-`ts-1` row can be used for target hour `ts` with no lag. Speed = `60 * miles / minutes`.
+* Trip cleaning before counting (`scripts/tlc_clean.py`): exact duplicate rows are counted once (FHVHV: 4,041 pairs, Aug 2023 Lyft and 23 Oct–6 Nov 2023 Uber; yellow: 6), and yellow/green **fare reversals** are dropped — a negative-fare record whose vendor, pickup/drop-off times and zones match a positive-fare record is the void of that trip, not a second trip (yellow: ~1.0M rows, ~1.2% of all rows; ~88% of negative-fare rows). Other negative-fare, zero-distance or odd-duration trips are still counted as pickups. The plain `fhv` panel was not rebuilt with these rules (unused).
 * Zones 264/265 (Unknown / Outside NYC) are dropped; only trips with pickup timestamps inside the file's own month are kept (raw files contain a few mis-dated records).
 * Hours with no trips are explicit rows with 0.
 

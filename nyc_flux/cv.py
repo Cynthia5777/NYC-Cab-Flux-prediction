@@ -21,6 +21,10 @@ Two buffers keep the evaluation honest:
   the validation score a slightly conservative, cleaner estimate. Set it to 0
   to train right up to the validation month.
 
+Scores are reported on three zone scopes: all 263 zones (``rmse``, ``mae``),
+without the six empty zones :data:`EMPTY_ZONES` (``*_excl_empty``, the main
+score) and busy zones only (``*_busy``: mean >= 1 pickup/hour in Jan-Jun 2023).
+
 Any model with ``fit(X, y)`` / ``predict(X)`` works. Data-dependent preprocessing
 must live inside the model (e.g. an sklearn Pipeline) so that it is re-fit on
 every training fold.
@@ -38,6 +42,36 @@ import pandas as pd
 
 TARGET = "y"
 SEASONAL_COL = "lag_168"  # seasonal-naive forecast: same hour last week
+
+# Zones with (almost) no demand for any service: < 0.1 pickups/hour for both
+# yellow and FHVHV over 2023-24, and physically unreachable or closed to pickups
+# (Jamaica Bay, Governor's/Ellis/Liberty Island x3, Great Kills Park, Rikers).
+# Kept for training and in the "all" score; excluded from the main score and
+# from the repositioning problem (d_z = s_i = 0 there).
+EMPTY_ZONES = (2, 103, 104, 105, 110, 199)
+BUSY_MIN_PICKUPS = 1.0  # "busy" zones: mean >= 1 pickup/hour ...
+BUSY_REF_END = "2023-07-01"  # ... measured before the first validation month
+
+
+def busy_zones(df: pd.DataFrame, min_pickups: float = BUSY_MIN_PICKUPS,
+               ref_end: str = BUSY_REF_END) -> np.ndarray:
+    """Zones whose mean hourly pickups before ``ref_end`` is >= ``min_pickups``.
+
+    Measured on Jan-Jun 2023 only (the first training window) so that the zone
+    set is fixed in advance and never uses validation or test months.
+    """
+    ref = df.loc[df["ts"] < pd.Timestamp(ref_end)]
+    m = ref.groupby("zone_id", observed=True)["pickups"].mean()
+    return m.index[m >= min_pickups].to_numpy()
+
+
+def scope_masks(zone_id, busy: np.ndarray) -> dict[str, np.ndarray]:
+    """Row masks for the three reporting scopes: all 263 zones, without the
+    empty zones (main score), and busy zones only."""
+    z = np.asarray(zone_id)
+    return {"all": np.ones(len(z), dtype=bool),
+            "excl_empty": ~np.isin(z, EMPTY_ZONES),
+            "busy": np.isin(z, busy)}
 
 
 @dataclass(frozen=True)
@@ -167,6 +201,7 @@ def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold]
     if "is_dst_anomaly" in df:
         ok = ok & ~df["is_dst_anomaly"].to_numpy(dtype=bool)
 
+    busy = busy_zones(df)
     rows, preds, fitted = [], [], []
     for fold in folds:
         tr, va = split_masks(df, fold)
@@ -197,12 +232,19 @@ def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold]
         row = {"fold": fold.name, "val_month": f"{fold.val_start:%Y-%m}", "n_train": int(tr.sum()),
                **met, "train_rmse": met_tr["rmse"], "train_mae": met_tr["mae"],
                "fit_s": fit_s, "predict_s": pred_s}
+        # Same metrics on the other reporting scopes (suffix _all = all 263 zones).
+        for scope, m_ in scope_masks(df.loc[va, "zone_id"], busy).items():
+            for k in ("rmse", "mae", "mae_trips"):
+                yy, hh = y_va[m_], yhat[m_]
+                row[f"{k}_{scope}"] = (_mae(np.expm1(yy), np.expm1(hh)) if k == "mae_trips"
+                                       else _rmse(yy, hh) if k == "rmse" else _mae(yy, hh))
         if track_memory:
             row["fit_peak_mb"] = peak_mb
         rows.append(row)
         if verbose:
             print(f"[{name}] {fold.name} val {fold.val_start:%Y-%m}  n_train={tr.sum():>9,}  "
-                  f"RMSE={met['rmse']:.4f}  MAE={met['mae']:.4f}  MASE={met['mase']:.3f}  "
+                  f"RMSE={met['rmse']:.4f} (excl. empty {row['rmse_excl_empty']:.4f}, busy {row['rmse_busy']:.4f})  "
+                  f"MAE={met['mae']:.4f}  MASE={met['mase']:.3f}  "
                   f"fit={fit_s:.1f}s")
 
         p = df.loc[va, ["ts", "zone_id", "borough", "pickups", TARGET]].copy()
@@ -271,7 +313,8 @@ def breakdown(result_or_preds) -> dict[str, pd.DataFrame]:
 
 def compare(results: list[CVResult]) -> pd.DataFrame:
     """Side-by-side mean-over-folds summary of several CV results."""
-    cols = ["rmse", "mae", "mae_trips", "mase", "rel_mae_seasonal", "train_rmse",
+    cols = ["rmse", "mae", "mae_trips", "rmse_excl_empty", "mae_excl_empty", "rmse_busy", "mae_busy",
+            "mase", "rel_mae_seasonal", "train_rmse",
             "fit_s_total", "predict_s_total"]
     tab = pd.DataFrame([r.summary() for r in results])
     return tab[[c for c in cols if c in tab]]

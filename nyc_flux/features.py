@@ -408,7 +408,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}__v4.parquet"  # suffix: feature-table version (bump when columns change)
+    cache_path = CACHE_DIR / f"{tag}__v5.parquet"  # suffix: feature-table version (bump when columns change)
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")

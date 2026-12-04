@@ -9,8 +9,8 @@ For every (service, drop-off zone, drop-off hour) we store additive sums, so
 any window / zone grouping (borough, city) can be built later:
   n_trips, miles, minutes
 
-Clean trip: pickup inside the file's month, zones 1..263, 1 <= duration <= 180
-min, 0 < distance < 100 mi, average speed <= 80 mph.
+Clean trip: deduplicated, fare reversals removed (tlc_clean.py), pickup inside
+the file's month, zones 1..263, 1 <= duration <= 180 min, 0 < distance < 100 mi, average speed <= 80 mph.
 Output: <out>/dropoff_speed_hourly.parquet, sparse (rows with >= 1 trip only).
 
 Usage: python scripts/aggregate_dropoff_speed.py --raw data/raw --out data/processed
@@ -18,6 +18,8 @@ Usage: python scripts/aggregate_dropoff_speed.py --raw data/raw --out data/proce
 import argparse, glob, os, re
 import duckdb
 import pandas as pd
+
+from tlc_clean import clean_trips_sql  # dedup + fare-reversal removal
 
 COLS = {
     "yellow": ("tpep_pickup_datetime", "tpep_dropoff_datetime", "DOLocationID", "trip_distance"),
@@ -32,7 +34,7 @@ def agg_file(con, svc, path, start, end):
       WITH t AS (
         SELECT CAST({do_z} AS INTEGER) z, CAST({do_t} AS TIMESTAMP) do_t, CAST({dist} AS DOUBLE) mi,
                date_diff('second', CAST({pu_t} AS TIMESTAMP), CAST({do_t} AS TIMESTAMP)) / 60.0 mins
-        FROM read_parquet('{path}')
+        FROM ({clean_trips_sql(svc, path)})
         WHERE CAST({pu_t} AS TIMESTAMP) >= DATE '{ym}-01'
           AND CAST({pu_t} AS TIMESTAMP) <  DATE '{ym}-01' + INTERVAL 1 MONTH)
       SELECT '{svc}' service, z zone_id, date_trunc('hour', do_t) dropoff_hour,
