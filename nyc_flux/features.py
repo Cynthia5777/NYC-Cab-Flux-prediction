@@ -75,7 +75,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .calendar_events import EVENT_COLUMNS, event_flags
+from .calendar_events import EVENT_COLUMNS, HOLIDAY_COLUMNS, SPECIAL_EVENT_COLUMNS, event_flags
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "features"
@@ -106,7 +106,8 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "calendar": [
         "hour", "dow", "month", "is_weekend", "hour_sin", "hour_cos", "dow_sin", "dow_cos",
     ],
-    "events": list(EVENT_COLUMNS),
+    "holidays": list(HOLIDAY_COLUMNS),
+    "special_events": list(SPECIAL_EVENT_COLUMNS),
     "lags": [f"lag_{k}" for k in LAGS],
     "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "same_hour_4wk_mean"],
     "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3"],
@@ -118,14 +119,24 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "data_quality": ["imputed"],
 }
 # Columns that a linear model should one-hot encode rather than treat as numbers.
+DEFAULT_GROUPS = [g for g in FEATURE_GROUPS if g not in ("special_events",)]
 CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month", "weather_type"]
 ID_COLS = ["ts", "zone_id", "borough"]
 TARGET = "y"
 
 
+# Groups left out of the default feature set: special events are not in the
+# project brief's feature list, so they are only used in an explicit
+# with/without experiment, e.g. feature_columns(DEFAULT_GROUPS + ["special_events"]).
+OPTIONAL_GROUPS = ("special_events",)
+
+
 def feature_columns(groups=None, exclude=()) -> list[str]:
-    """Return feature names for the requested groups (default: all groups)."""
-    groups = list(FEATURE_GROUPS) if groups is None else list(groups)
+    """Return feature names for the requested groups.
+
+    Default: every group except :data:`OPTIONAL_GROUPS` (i.e. without special events).
+    """
+    groups = DEFAULT_GROUPS if groups is None else list(groups)
     cols: list[str] = []
     for g in groups:
         if g in exclude:
@@ -381,7 +392,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}__wxb2.parquet"  # suffix: weather version (borough series + weather_type)
+    cache_path = CACHE_DIR / f"{tag}__v3.parquet"  # suffix: feature-table version (bump when columns change)
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")
@@ -484,7 +495,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     float_cols = [c for c in df.columns if df[c].dtype == "float64" and c not in ("y",)]
     df[float_cols] = df[float_cols].astype("float32")
     df = df[["ts", "zone_id", "borough", "pickups", "y", "is_data_gap", "is_dst_anomaly"]
-            + [c for c in feature_columns() if c in df.columns and c not in ("zone_id", "borough")]]
+            + [c for c in feature_columns(list(FEATURE_GROUPS)) if c in df.columns and c not in ("zone_id", "borough")]]
 
     if cache:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)
