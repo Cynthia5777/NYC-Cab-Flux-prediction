@@ -12,7 +12,10 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
 * `nyc_flux/features.py` – `build_features(service)` builds the zone × hour feature table
   (target `y = log1p(next-hour pickups)`, calendar, lags 1/2/3/24/168 h, rolling means and trend,
   neighbouring-zone demand, weather, recent drop-offs, congestion, cross-service demand).
-  Feature groups are listed in `FEATURE_GROUPS`; known recording gaps in `DATA_GAPS`.
+  Feature groups are listed in `FEATURE_GROUPS`; known recording gaps in `DATA_GAPS` (targets excluded,
+  features filled with the same hour one week earlier, flagged by `yellow_gap_imputed`); DST hours in `DST_HOURS`.
+* `nyc_flux/calendar_events.py` – hand-curated NYC holiday tiers (`hol_major`, `hol_partial`, `hol_eve`) and
+  event flags (`event_unga`, `event_gridlock`, `event_other`) for 2023–2024.
 * `nyc_flux/cv.py` – expanding-window folds from the brief (train Jan–Jun → validate Jul, …,
   Jan–Oct → Nov 2023; final test 2024), 168 h purge gap, `evaluate(model, df, cols)` with
   RMSE / MAE / MASE, timing and memory, and `breakdown()` by borough, hour, demand level and busy periods.

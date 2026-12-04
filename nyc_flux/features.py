@@ -30,14 +30,23 @@ Known data gaps
 ---------------
 The TLC yellow-taxi records for 2023-09-21 13:00 .. 2023-09-24 23:00 are
 almost empty (about 95% of trips missing for both vendors while FHVHV is
-normal): a recording gap, not real demand. Hours listed in :data:`DATA_GAPS`
-are set to NaN in the raw panel *before* any feature is computed, so
+normal): a recording gap, not real demand. For hours listed in :data:`DATA_GAPS`
 
-* the target of those hours is NaN and they are excluded from training and
-  evaluation (``is_data_gap`` flags them);
-* lags / rolling means / neighbour and cross-service features that would read
-  a gap hour become NaN instead of silently seeing near-zero demand (models
-  impute them inside their own fold-fitted pipeline, trees handle NaN natively).
+* the target is NaN, so they are excluded from training and evaluation
+  (``is_data_gap`` flags them);
+* every *feature* that reads a gap hour sees the value of the same hour one
+  week earlier instead (chained further back if that hour is also a gap).
+  This seasonal fill is identical for all models, keeps the feature table free
+  of artificial NaN, and ``yellow_gap_imputed`` = 1 marks rows whose lag /
+  rolling / neighbour / drop-off / congestion / cross features read a filled
+  hour, so their effect can be checked.
+
+DST artefacts
+-------------
+Timestamps are naive local time: the spring-forward hour has no trips (0) and
+the fall-back hour holds two real hours of trips. These target hours
+(:data:`DST_HOURS`) are flagged ``is_dst_anomaly`` and excluded from training
+and evaluation targets by :func:`nyc_flux.cv.evaluate`.
 
 Statistics that are *estimated* from data (scalers, imputers, one-hot levels)
 are deliberately not computed here: they belong in a model pipeline that is fit
@@ -52,6 +61,8 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
+from .calendar_events import EVENT_COLUMNS, event_flags
+
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "features"
 
@@ -64,6 +75,10 @@ DATA_GAPS: dict[str, list[tuple[str, str]]] = {
     "yellow": [("2023-09-21 13:00", "2023-09-25 00:00")],
 }
 
+# Naive-local-time DST artefacts: spring-forward hour (0 trips) and fall-back hour (doubled).
+DST_HOURS = ["2023-03-12 02:00", "2024-03-10 02:00", "2023-11-05 01:00", "2024-11-03 01:00"]
+GAP_FLAG_SERVICE = "yellow"  # the only service with a known gap; name of the flag column
+
 LAGS = (1, 2, 3, 24, 168)
 SHORT_WINDOW = 3      # hours: short-term level (reacts within a few hours)
 DAY_WINDOW = 24       # hours: full daily cycle, removes intra-day seasonality
@@ -74,9 +89,9 @@ CONGESTION_OFFSET = 2  # most recent pickup hour used is ts - 2
 FEATURE_GROUPS: dict[str, list[str]] = {
     "zone": ["zone_id", "borough"],
     "calendar": [
-        "hour", "dow", "month", "is_weekend", "is_holiday", "is_holiday_eve", "near_holiday",
-        "hour_sin", "hour_cos", "dow_sin", "dow_cos",
+        "hour", "dow", "month", "is_weekend", "hour_sin", "hour_cos", "dow_sin", "dow_cos",
     ],
+    "events": list(EVENT_COLUMNS),
     "lags": [f"lag_{k}" for k in LAGS],
     "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "same_hour_4wk_mean"],
     "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3"],
@@ -84,6 +99,7 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "dropoffs": ["drop_lag_1", "drop_sum_3"],
     "congestion": ["dur_mean_3", "city_dur_mean_3", "city_speed_mph_3"],
     "cross": ["x_lag_1", "x_lag_24", "x_roll_mean_3"],
+    "data_quality": ["yellow_gap_imputed"],
 }
 # Columns that a linear model should one-hot encode rather than treat as numbers.
 CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month"]
@@ -129,14 +145,43 @@ def gap_mask(service: str, hours: pd.DatetimeIndex) -> np.ndarray:
     return m
 
 
+def _seasonal_fill(w: pd.DataFrame, gap: np.ndarray, period: int = 168) -> pd.DataFrame:
+    """Replace each gap row by the most recent non-gap row k * ``period`` hours earlier."""
+    w = w.copy()
+    vals = w.to_numpy().copy()
+    for t in np.flatnonzero(gap):
+        src = t - period
+        while src >= 0 and gap[src]:
+            src -= period
+        vals[t] = vals[src] if src >= 0 else np.nan
+    w = pd.DataFrame(vals, index=w.index, columns=w.columns)
+    return w
+
+
 def _load_wide(service: str, cols: list[str], data_dir) -> dict[str, pd.DataFrame]:
-    """Wide (hours x zones) frames of a service with its data gaps set to NaN."""
+    """Wide (hours x zones) frames of a service, gap hours seasonally filled (for features only)."""
     panel = load_panel(service, data_dir)
     out = {c: _wide(panel, c) for c in cols}
     gap = gap_mask(service, out[cols[0]].index)
-    for w in out.values():
-        w.loc[gap] = np.nan
+    if gap.any():
+        out = {c: _seasonal_fill(w, gap) for c, w in out.items()}
     return out
+
+
+def _reads_gap(gap: np.ndarray, weekly: bool = True) -> np.ndarray:
+    """True for target hours whose features read a gap hour.
+
+    Own-service features read ts-1 .. ts-24 and the same hour 1-4 weeks back
+    (``weekly=True``); cross-service features only read ts-1 .. ts-24.
+    """
+    g = pd.Series(gap.astype(float))
+    offsets = list(range(1, DAY_WINDOW + 1))
+    if weekly:
+        offsets += [168 * j for j in range(1, N_WEEKS_SAME_HOUR + 1)]
+    hit = np.zeros(len(gap), dtype=bool)
+    for o in offsets:
+        hit |= g.shift(o).fillna(0).to_numpy() > 0
+    return hit
 
 
 def _check_dense(wide: pd.DataFrame) -> None:
@@ -252,7 +297,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
 
     Returns
     -------
-    DataFrame with ``ts, zone_id, borough, pickups, y, is_data_gap`` and every column in
+    DataFrame with ``ts, zone_id, borough, pickups, y, is_data_gap, is_dst_anomaly`` and every column in
     :data:`FEATURE_GROUPS`. Rows are ordered by (ts, zone_id). Early rows have
     NaN in long-lag features (e.g. ``lag_168`` in the first week); see
     :func:`nyc_flux.cv.make_folds` (``warmup_hours``) for how they are dropped.
@@ -280,15 +325,24 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     zones = pd.read_csv(data_dir / "zones.csv").set_index("zone_id")
     cols["ts"] = np.repeat(hours.to_numpy(), n_z)
     cols["zone_id"] = np.tile(zone_ids, n_h)
-    cols["pickups"] = _long(pick)
-    cols["y"] = np.log1p(cols["pickups"])  # NaN inside data gaps
-    cols["is_data_gap"] = np.repeat(gap_mask(service, hours), n_z)
+    own_gap = gap_mask(service, hours)
+    cols["pickups"] = np.where(np.repeat(own_gap, n_z), np.nan, _long(pick))  # raw counts, NaN in gaps
+    cols["y"] = np.log1p(cols["pickups"])
+    cols["is_data_gap"] = np.repeat(own_gap, n_z)
+    cols["is_dst_anomaly"] = np.repeat(hours.isin(pd.to_datetime(DST_HOURS)), n_z)
+    used = {service, cross_with} - {None}
+    flag_gap = gap_mask(GAP_FLAG_SERVICE, hours) if GAP_FLAG_SERVICE in used else np.zeros(n_h, bool)
+    reads = _reads_gap(flag_gap, weekly=(service == GAP_FLAG_SERVICE))
+    cols["yellow_gap_imputed"] = np.repeat(reads.astype("int8"), n_z)
 
     # --- calendar of the target hour (known in advance) --------------------
     cal = pd.read_csv(data_dir / "calendar_hourly.csv", parse_dates=["ts"]).set_index("ts")
     cal = cal.reindex(hours)
-    for c in ["hour", "dow", "month", "is_weekend", "is_holiday", "is_holiday_eve", "near_holiday"]:
+    for c in ["hour", "dow", "month", "is_weekend"]:
         cols[c] = np.repeat(cal[c].to_numpy(), n_z)
+    ev = event_flags(hours)
+    for c in EVENT_COLUMNS:
+        cols[c] = np.repeat(ev[c].to_numpy(), n_z)
     hr, dw = cal["hour"].to_numpy(), cal["dow"].to_numpy()
     for name, arr in {
         "hour_sin": np.sin(2 * np.pi * hr / 24), "hour_cos": np.cos(2 * np.pi * hr / 24),
@@ -361,11 +415,11 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     df = pd.DataFrame(cols)
     df["zone_id"] = df["zone_id"].astype("int16")
     df["borough"] = pd.Categorical(df["zone_id"].map(zones["borough"]))
-    for c in ["hour", "dow", "month", "is_weekend", "is_holiday", "is_holiday_eve", "near_holiday"]:
+    for c in ["hour", "dow", "month", "is_weekend", "yellow_gap_imputed", *EVENT_COLUMNS]:
         df[c] = df[c].astype("int8")
     float_cols = [c for c in df.columns if df[c].dtype == "float64" and c not in ("y",)]
     df[float_cols] = df[float_cols].astype("float32")
-    df = df[["ts", "zone_id", "borough", "pickups", "y", "is_data_gap"]
+    df = df[["ts", "zone_id", "borough", "pickups", "y", "is_data_gap", "is_dst_anomaly"]
             + [c for c in feature_columns() if c in df.columns and c not in ("zone_id", "borough")]]
 
     if cache:

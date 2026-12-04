@@ -153,17 +153,19 @@ def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold]
              verbose: bool = True) -> CVResult:
     """Fit ``model`` on each fold's training rows and score the validation month.
 
-    Rows are used only if the target and ``lag_168`` are both observed. This
-    drops the first week (no history yet) and known recording gaps (target
-    NaN, plus the week after a gap where the seasonal baseline would read the
-    gap), so every model is scored on exactly the same rows and MASE is
-    always defined.
+    Rows are used (for training and scoring) only if the target and
+    ``lag_168`` are both observed and the hour is not a DST artefact. This drops
+    the first week (no history yet), known recording gaps (target NaN) and the
+    four DST hours, so every model is scored on exactly the same rows and MASE
+    is always defined.
     """
     folds = folds if folds is not None else make_folds()
     name = name or type(model).__name__
     if SEASONAL_COL not in df:
         raise KeyError(f"{SEASONAL_COL} is required for the seasonal baseline / MASE")
     ok = (df[SEASONAL_COL].notna() & df[TARGET].notna()).to_numpy()
+    if "is_dst_anomaly" in df:
+        ok = ok & ~df["is_dst_anomaly"].to_numpy(dtype=bool)
 
     rows, preds, fitted = [], [], []
     for fold in folds:
