@@ -11,6 +11,7 @@ i.e. the CV period (2023) and the hold-out test year (2024) from the project bri
 | `hourly_green.parquet` | same | same |
 | `hourly_fhvhv.parquet` | same (Uber/Lyft/Via, "high-volume FHV") | same (`avg_distance_mi` from `trip_miles`) |
 | `hourly_fhv.parquet` | same (traditional for-hire / black car) | same, `avg_distance_mi` empty |
+| `dropoff_speed_hourly.parquet` | service × drop-off zone × drop-off hour, sparse (yellow, fhvhv) | `service, zone_id, dropoff_hour, n_trips, miles, minutes` — additive sums over clean trips (1–180 min, 0–100 mi, ≤ 80 mph). Source of the congestion feature `zone_rel_speed` |
 | `weather_hourly.csv` | hour | `ts, temperature_2m (°C), precipitation (mm), rain, snowfall (cm), relative_humidity_2m, wind_speed_10m (km/h), weather_code` — Open-Meteo archive (ERA5-based) at Central Park |
 | `weather_hourly_borough.csv` | hour × borough | same columns + `borough`; one Open-Meteo point per borough (Manhattan = Central Park, Brooklyn, Queens, Bronx, Staten Island) plus EWR. **Used by the features** (each zone gets its borough's weather) |
 | `calendar_hourly.csv` | hour | `ts, hour, dow (0=Mon), month, is_weekend, holiday_name, is_holiday, is_holiday_eve, near_holiday (±3 days)` — US + New York State holidays from the `holidays` package |
@@ -21,6 +22,7 @@ Definitions in the hourly panels:
 * `pickups` – trips whose pickup time falls in `[pickup_hour, pickup_hour+1h)` and pickup zone = `zone_id` (this is the target, use `log1p(pickups)` of the *next* hour).
 * `dropoffs` – trips whose drop-off time falls in that hour and drop-off zone = `zone_id`.
 * `avg_duration_min` / `avg_distance_mi` – mean over trips *picked up* in that zone-hour with 1–180 min duration (NaN when no trips). Note: these are only fully known once the trips end, so lag them by ≥1 h before using as features.
+* `dropoff_speed_hourly` is keyed by **drop-off** time: trips ending in `[h, h+1)` are all known at `h+1`, so the hour-`ts-1` row can be used for target hour `ts` with no lag. Speed = `60 * miles / minutes`.
 * Zones 264/265 (Unknown / Outside NYC) are dropped; only trips with pickup timestamps inside the file's own month are kept (raw files contain a few mis-dated records).
 * Hours with no trips are explicit rows with 0.
 
@@ -35,6 +37,7 @@ Known caveats:
 pip install -r requirements.txt
 python scripts/download_tlc.py --out data/raw --start 2023-01 --end 2024-12   # TLC parquet + zone lookup/shapefile
 python scripts/aggregate_hourly.py --raw data/raw --out data/processed
+python scripts/aggregate_dropoff_speed.py --raw data/raw --out data/processed   # yellow + fhvhv by drop-off zone/hour
 unzip data/raw/taxi_zones.zip -d data/raw/zones
 python scripts/build_zone_features.py --shp data/raw/zones/taxi_zones/taxi_zones.shp --lookup data/raw/taxi_zone_lookup.csv --out data/processed
 python scripts/build_calendar.py --out data/processed
