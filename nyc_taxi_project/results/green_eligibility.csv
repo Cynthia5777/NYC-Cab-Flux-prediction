@@ -1,0 +1,264 @@
+zone_id,borough,zone,green_pickup_eligibility,green_dispatch_eligibility,green_dispatch_subset,reason,source
+1,EWR,Newark Airport,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+2,Queens,Jamaica Bay,1,1,False,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+3,Bronx,Allerton/Pelham Gardens,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+4,Manhattan,Alphabet City,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+5,Staten Island,Arden Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+6,Staten Island,Arrochar/Fort Wadsworth,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+7,Queens,Astoria,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+8,Queens,Astoria Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+9,Queens,Auburndale,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+10,Queens,Baisley Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+11,Brooklyn,Bath Beach,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+12,Manhattan,Battery Park,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+13,Manhattan,Battery Park City,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+14,Brooklyn,Bay Ridge,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+15,Queens,Bay Terrace/Fort Totten,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+16,Queens,Bayside,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+17,Brooklyn,Bedford,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+18,Bronx,Bedford Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+19,Queens,Bellerose,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+20,Bronx,Belmont,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+21,Brooklyn,Bensonhurst East,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+22,Brooklyn,Bensonhurst West,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+23,Staten Island,Bloomfield/Emerson Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+24,Manhattan,Bloomingdale,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+25,Brooklyn,Boerum Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+26,Brooklyn,Borough Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+27,Queens,Breezy Point/Fort Tilden/Riis Beach,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+28,Queens,Briarwood/Jamaica Hills,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+29,Brooklyn,Brighton Beach,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+30,Queens,Broad Channel,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+31,Bronx,Bronx Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+32,Bronx,Bronxdale,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+33,Brooklyn,Brooklyn Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+34,Brooklyn,Brooklyn Navy Yard,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+35,Brooklyn,Brownsville,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+36,Brooklyn,Bushwick North,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+37,Brooklyn,Bushwick South,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+38,Queens,Cambria Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+39,Brooklyn,Canarsie,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+40,Brooklyn,Carroll Gardens,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+41,Manhattan,Central Harlem,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+42,Manhattan,Central Harlem North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+43,Manhattan,Central Park,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+44,Staten Island,Charleston/Tottenville,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+45,Manhattan,Chinatown,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+46,Bronx,City Island,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+47,Bronx,Claremont/Bathgate,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+48,Manhattan,Clinton East,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+49,Brooklyn,Clinton Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+50,Manhattan,Clinton West,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+51,Bronx,Co-Op City,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+52,Brooklyn,Cobble Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+53,Queens,College Point,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+54,Brooklyn,Columbia Street,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+55,Brooklyn,Coney Island,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+56,Queens,Corona,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+57,Queens,Corona,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+58,Bronx,Country Club,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+59,Bronx,Crotona Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+60,Bronx,Crotona Park East,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+61,Brooklyn,Crown Heights North,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+62,Brooklyn,Crown Heights South,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+63,Brooklyn,Cypress Hills,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+64,Queens,Douglaston,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+65,Brooklyn,Downtown Brooklyn/MetroTech,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+66,Brooklyn,DUMBO/Vinegar Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+67,Brooklyn,Dyker Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+68,Manhattan,East Chelsea,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+69,Bronx,East Concourse/Concourse Village,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+70,Queens,East Elmhurst,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+71,Brooklyn,East Flatbush/Farragut,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+72,Brooklyn,East Flatbush/Remsen Village,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+73,Queens,East Flushing,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+74,Manhattan,East Harlem North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+75,Manhattan,East Harlem South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+76,Brooklyn,East New York,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+77,Brooklyn,East New York/Pennsylvania Avenue,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+78,Bronx,East Tremont,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+79,Manhattan,East Village,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+80,Brooklyn,East Williamsburg,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+81,Bronx,Eastchester,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+82,Queens,Elmhurst,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+83,Queens,Elmhurst/Maspeth,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+84,Staten Island,Eltingville/Annadale/Prince's Bay,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+85,Brooklyn,Erasmus,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+86,Queens,Far Rockaway,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+87,Manhattan,Financial District North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+88,Manhattan,Financial District South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+89,Brooklyn,Flatbush/Ditmas Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+90,Manhattan,Flatiron,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+91,Brooklyn,Flatlands,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+92,Queens,Flushing,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+93,Queens,Flushing Meadows-Corona Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+94,Bronx,Fordham South,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+95,Queens,Forest Hills,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+96,Queens,Forest Park/Highland Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+97,Brooklyn,Fort Greene,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+98,Queens,Fresh Meadows,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+99,Staten Island,Freshkills Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+100,Manhattan,Garment District,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+101,Queens,Glen Oaks,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+102,Queens,Glendale,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+103,Manhattan,Governor's Island/Ellis Island/Liberty Island,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+104,Manhattan,Governor's Island/Ellis Island/Liberty Island,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+105,Manhattan,Governor's Island/Ellis Island/Liberty Island,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+106,Brooklyn,Gowanus,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+107,Manhattan,Gramercy,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+108,Brooklyn,Gravesend,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+109,Staten Island,Great Kills,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+110,Staten Island,Great Kills Park,1,1,False,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+111,Brooklyn,Green-Wood Cemetery,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+112,Brooklyn,Greenpoint,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+113,Manhattan,Greenwich Village North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+114,Manhattan,Greenwich Village South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+115,Staten Island,Grymes Hill/Clifton,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+116,Manhattan,Hamilton Heights,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+117,Queens,Hammels/Arverne,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+118,Staten Island,Heartland Village/Todt Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+119,Bronx,Highbridge,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+120,Manhattan,Highbridge Park,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+121,Queens,Hillcrest/Pomonok,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+122,Queens,Hollis,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+123,Brooklyn,Homecrest,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+124,Queens,Howard Beach,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+125,Manhattan,Hudson Sq,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+126,Bronx,Hunts Point,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+127,Manhattan,Inwood,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+128,Manhattan,Inwood Hill Park,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+129,Queens,Jackson Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+130,Queens,Jamaica,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+131,Queens,Jamaica Estates,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+132,Queens,JFK Airport,0,-1,False,Street hail excluded; dispatch requires separate checks,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+133,Brooklyn,Kensington,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+134,Queens,Kew Gardens,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+135,Queens,Kew Gardens Hills,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+136,Bronx,Kingsbridge Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+137,Manhattan,Kips Bay,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+138,Queens,LaGuardia Airport,0,-1,False,Street hail excluded; dispatch requires separate checks,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+139,Queens,Laurelton,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+140,Manhattan,Lenox Hill East,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+141,Manhattan,Lenox Hill West,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+142,Manhattan,Lincoln Square East,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+143,Manhattan,Lincoln Square West,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+144,Manhattan,Little Italy/NoLiTa,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+145,Queens,Long Island City/Hunters Point,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+146,Queens,Long Island City/Queens Plaza,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+147,Bronx,Longwood,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+148,Manhattan,Lower East Side,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+149,Brooklyn,Madison,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+150,Brooklyn,Manhattan Beach,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+151,Manhattan,Manhattan Valley,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+152,Manhattan,Manhattanville,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+153,Manhattan,Marble Hill,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+154,Brooklyn,Marine Park/Floyd Bennett Field,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+155,Brooklyn,Marine Park/Mill Basin,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+156,Staten Island,Mariners Harbor,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+157,Queens,Maspeth,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+158,Manhattan,Meatpacking/West Village West,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+159,Bronx,Melrose South,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+160,Queens,Middle Village,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+161,Manhattan,Midtown Center,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+162,Manhattan,Midtown East,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+163,Manhattan,Midtown North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+164,Manhattan,Midtown South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+165,Brooklyn,Midwood,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+166,Manhattan,Morningside Heights,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+167,Bronx,Morrisania/Melrose,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+168,Bronx,Mott Haven/Port Morris,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+169,Bronx,Mount Hope,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+170,Manhattan,Murray Hill,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+171,Queens,Murray Hill-Queens,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+172,Staten Island,New Dorp/Midland Beach,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+173,Queens,North Corona,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+174,Bronx,Norwood,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+175,Queens,Oakland Gardens,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+176,Staten Island,Oakwood,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+177,Brooklyn,Ocean Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+178,Brooklyn,Ocean Parkway South,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+179,Queens,Old Astoria,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+180,Queens,Ozone Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+181,Brooklyn,Park Slope,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+182,Bronx,Parkchester,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+183,Bronx,Pelham Bay,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+184,Bronx,Pelham Bay Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+185,Bronx,Pelham Parkway,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+186,Manhattan,Penn Station/Madison Sq West,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+187,Staten Island,Port Richmond,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+188,Brooklyn,Prospect-Lefferts Gardens,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+189,Brooklyn,Prospect Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+190,Brooklyn,Prospect Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+191,Queens,Queens Village,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+192,Queens,Queensboro Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+193,Queens,Queensbridge/Ravenswood,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+194,Manhattan,Randalls Island,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+195,Brooklyn,Red Hook,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+196,Queens,Rego Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+197,Queens,Richmond Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+198,Queens,Ridgewood,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+199,Bronx,Rikers Island,1,1,False,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+200,Bronx,Riverdale/North Riverdale/Fieldston,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+201,Queens,Rockaway Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+202,Manhattan,Roosevelt Island,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+203,Queens,Rosedale,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+204,Staten Island,Rossville/Woodrow,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+205,Queens,Saint Albans,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+206,Staten Island,Saint George/New Brighton,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+207,Queens,Saint Michaels Cemetery/Woodside,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+208,Bronx,Schuylerville/Edgewater Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+209,Manhattan,Seaport,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+210,Brooklyn,Sheepshead Bay,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+211,Manhattan,SoHo,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+212,Bronx,Soundview/Bruckner,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+213,Bronx,Soundview/Castle Hill,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+214,Staten Island,South Beach/Dongan Hills,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+215,Queens,South Jamaica,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+216,Queens,South Ozone Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+217,Brooklyn,South Williamsburg,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+218,Queens,Springfield Gardens North,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+219,Queens,Springfield Gardens South,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+220,Bronx,Spuyten Duyvil/Kingsbridge,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+221,Staten Island,Stapleton,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+222,Brooklyn,Starrett City,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+223,Queens,Steinway,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+224,Manhattan,Stuy Town/Peter Cooper Village,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+225,Brooklyn,Stuyvesant Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+226,Queens,Sunnyside,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+227,Brooklyn,Sunset Park East,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+228,Brooklyn,Sunset Park West,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+229,Manhattan,Sutton Place/Turtle Bay North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+230,Manhattan,Times Sq/Theatre District,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+231,Manhattan,TriBeCa/Civic Center,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+232,Manhattan,Two Bridges/Seward Park,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+233,Manhattan,UN/Turtle Bay South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+234,Manhattan,Union Sq,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+235,Bronx,University Heights/Morris Heights,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+236,Manhattan,Upper East Side North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+237,Manhattan,Upper East Side South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+238,Manhattan,Upper West Side North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+239,Manhattan,Upper West Side South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+240,Bronx,Van Cortlandt Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+241,Bronx,Van Cortlandt Village,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+242,Bronx,Van Nest/Morris Park,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+243,Manhattan,Washington Heights North,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+244,Manhattan,Washington Heights South,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+245,Staten Island,West Brighton,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+246,Manhattan,West Chelsea/Hudson Yards,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+247,Bronx,West Concourse,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+248,Bronx,West Farms/Bronx River,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+249,Manhattan,West Village,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+250,Bronx,Westchester Village/Unionport,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+251,Staten Island,Westerleigh,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+252,Queens,Whitestone,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+253,Queens,Willets Point,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+254,Bronx,Williamsbridge/Olinville,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+255,Brooklyn,Williamsburg (North Side),1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+256,Brooklyn,Williamsburg (South Side),1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+257,Brooklyn,Windsor Terrace,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+258,Queens,Woodhaven,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+259,Bronx,Woodlawn/Wakefield,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+260,Queens,Woodside,1,1,True,"Outer borough, outside JFK/LGA",https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+261,Manhattan,World Trade Center,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+262,Manhattan,Yorkville East,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf
+263,Manhattan,Yorkville West,-1,-1,False,Manhattan boundary or EWR jurisdiction not resolved at zone level,https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf

@@ -1,0 +1,24 @@
+{
+  "checked_utc": "2026-12-04T22:52:04.918621+00:00",
+  "passed": true,
+  "cv_rows": 75,
+  "final_metric_rows": 21,
+  "learning_curve_rows": 45,
+  "dispatch_scenarios": 5184,
+  "notebook_code_cells": 20,
+  "report_sections": 5,
+  "checks": [
+    "finished-trip causality",
+    "own-speed excludes other services",
+    "holiday counts and default exclusion of events",
+    "gap seasonal repair and target masks",
+    "DST masks",
+    "previous-hour weather",
+    "Lasso objective equivalence",
+    "log/count metric scales",
+    "Green destination and realized service masks",
+    "Oracle lower bound",
+    "chronological folds",
+    "executed notebook and native report structure"
+  ]
+}

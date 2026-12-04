@@ -29,3 +29,16 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
 * `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV.
 
 Feature tables are cached in `data/features/` (git-ignored); delete it or pass `refresh=True` to rebuild.
+
+
+## Unified five-part experiment and report
+
+Start with the [executed explanatory notebook](nyc_taxi_project/NYC_Taxi_Project.ipynb), then the matching [PDF report](nyc_taxi_project/NYC_Taxi_Report.pdf) or [editable Word report](nyc_taxi_project/NYC_Taxi_Report.docx). The [Chinese team guide](nyc_taxi_project/README_中文.md) explains each person's section and reproduction commands.
+
+The final study **uses the root `nyc_flux` preprocessing**, root hourly panels, six-point Open-Meteo weather, and 263 zones including EWR. It supersedes the former separate 262-zone implementation. Clone the whole repository: the deliverables folder is no longer standalone.
+
+The five sections cover data, features, five-model chronological CV, held-out evaluation, and the optional transportation LP. Yellow and HVFHV are the core fleets; Green is supplementary. Green records are retained, audited by `trip_type`, and scored separately by a conservative eligibility map. Its dispatch experiment applies the same conservative destination restriction to both plans and realized service.
+
+The unified congestion feature uses last-hour completed-trip speed relative to a past six-week seasonal baseline. Own-only ablations use only their own service’s speed, where available. The yellow September gap is treated as suspected missing recording, not an officially verified outage. DST and archived-weather limitations are documented in the report.
+
+All 72 Yellow/Green/HVFHV monthly files were downloaded and recorded in the [manifest](nyc_taxi_project/data/download_manifest.json). Raw trips (about 13 GB), feature matrices, per-row predictions and fitted model caches stay out of Git. Regressors use at most 250,000 training rows per fit; all eligible validation/test rows are scored. See [results](nyc_taxi_project/results/) for actual experiment tables and [the weather input](data/processed/weather_hourly_borough.csv) for the data used before weather-feature construction.

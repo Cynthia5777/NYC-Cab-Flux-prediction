@@ -22,11 +22,12 @@ Leakage guards built into the definitions
   aggregated by pickup time, but ``zone_rel_speed`` uses trips whose drop-off
   falls in ``[ts-1h, ts)`` (``dropoff_speed_hourly.parquet``), all fully known
   at ``ts``. Trips still on the road at ``ts`` are missing, which biases speed
-  slightly upward in heavy traffic; dividing by a same-hour baseline built the
-  same way cancels most of that bias.
+  slightly upward in heavy traffic; the same-hour baseline is a normalization, not proof that this selection bias
+  disappears. Known source gaps are repaired before pooling and flagged.
 * Drop-offs are counted by drop-off time, so the drop-off count of hour ``ts-1``
   is complete at ``ts``.
-* Weather is taken from the row of hour ``ts-1`` (observed, not forecast). In
+* Weather is taken from archived reanalysis at hour ``ts-1``; historical
+  publication availability is not verified. In
   Open-Meteo, precipitation at time ``T`` is the total of the hour ending at ``T``.
   Each zone uses its own borough's series (``weather_hourly_borough.csv``: one
   point per borough plus EWR), so local rain differs across the city.
@@ -38,7 +39,7 @@ Known data gaps
 ---------------
 The TLC yellow-taxi records for 2023-09-21 13:00 .. 2023-09-24 23:00 are
 almost empty (about 95% of trips missing for both vendors while FHVHV is
-normal): a recording gap, not real demand. For hours listed in :data:`DATA_GAPS`
+normal): a suspected recording gap, not an officially confirmed cause. For hours listed in :data:`DATA_GAPS`
 
 * the target is NaN, so they are excluded from training and evaluation
   (``is_data_gap`` flags them);
@@ -285,8 +286,26 @@ def _neighbor_avg(w: pd.DataFrame, m: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(out, index=w.index, columns=w.columns)
 
 
+def congestion_gap_mask(service, hours):
+    """Completion aggregates may be affected up to three hours after a pickup gap."""
+    mask = gap_mask(service, hours)
+    for start, end in DATA_GAPS.get(service, []):
+        mask |= (hours >= pd.Timestamp(start)) & (hours < pd.Timestamp(end) + pd.Timedelta(hours=3))
+    return mask
+
+
+def congestion_reads_gap(services, hours):
+    """Track repaired speed inputs, including six seasonal reference weeks."""
+    hit = np.zeros(len(hours), dtype=bool)
+    for service in services:
+        mask = pd.Series(congestion_gap_mask(service, hours).astype(float))
+        for offset in [1] + [1 + 168*k for k in range(1, CONGESTION_BASE_WEEKS + 1)]:
+            hit |= mask.shift(offset).fillna(0).to_numpy() > 0
+    return hit
+
+
 def _zone_rel_speed(data_dir: Path, hours: pd.DatetimeIndex, zone_ids: np.ndarray,
-                    zone_borough: pd.Series) -> np.ndarray:
+                    zone_borough: pd.Series, services=None) -> np.ndarray:
     """Log congestion index per (hour, zone): log(baseline speed / last-hour speed).
 
     * last-hour speed: total miles / total hours of trips (yellow + FHVHV) whose
@@ -302,13 +321,21 @@ def _zone_rel_speed(data_dir: Path, hours: pd.DatetimeIndex, zone_ids: np.ndarra
         warnings.warn(f"{path} missing (run scripts/aggregate_dropoff_speed.py); zone_rel_speed is NaN")
         return np.full(len(hours) * len(zone_ids), np.nan, dtype="float32")
     d = pd.read_parquet(path)
-    d = d[d["service"].isin(CONGESTION_SERVICES)]
-    d = d.groupby(["dropoff_hour", "zone_id"], observed=True)[["n_trips", "miles", "minutes"]].sum()
-
-    def wide(c):  # shift(1): trips ending in hour ts-1 describe the roads at ts
-        return d[c].unstack().reindex(index=hours, columns=zone_ids).fillna(0.0).shift(1)
-
-    n, mi, mn = wide("n_trips"), wide("miles"), wide("minutes")
+    services = tuple(CONGESTION_SERVICES if services is None else services)
+    d = d[d["service"].isin(services)]
+    # Repair each source before pooling; otherwise a missing service changes the mix.
+    parts = {}
+    for c in ["n_trips", "miles", "minutes"]:
+        total = pd.DataFrame(0.0, index=hours, columns=zone_ids)
+        for svc in services:
+            subset = d[d.service == svc]
+            w = subset.groupby(["dropoff_hour", "zone_id"], observed=True)[c].sum().unstack()
+            w = w.reindex(index=hours, columns=zone_ids).fillna(0.0)
+            w.loc[hours.isin(pd.to_datetime(DST_FALL_HOURS))] /= 2.0
+            w = _seasonal_fill(w, congestion_gap_mask(svc, hours))
+            total += w
+        parts[c] = total.shift(1)
+    n, mi, mn = parts["n_trips"], parts["miles"], parts["minutes"]
     zone_speed = 60.0 * mi / mn.where(mn > 0)
     bor = zone_borough.to_numpy()
     b_mi, b_mn = mi.T.groupby(bor).sum().T, mn.T.groupby(bor).sum().T
@@ -440,6 +467,8 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     reads = _reads_gap(own_gap, weekly=True)
     if cross_with:
         reads |= _reads_gap(gap_mask(cross_with, hours), weekly=False)
+    speed_services = (service,) if cross_with is None else CONGESTION_SERVICES
+    reads |= congestion_reads_gap(speed_services, hours)
     cols["imputed"] = np.repeat(reads.astype("int8"), n_z)
 
     # --- calendar of the target hour (known in advance) --------------------
@@ -495,7 +524,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["drop_sum_3"] = _long(_log1p(_past_sum(drop, SHORT_WINDOW)))
 
     # --- congestion: last-hour speed of finished trips vs. its usual level ---
-    cols["zone_rel_speed"] = _zone_rel_speed(data_dir, hours, zone_ids, zones.loc[zone_ids, "borough"])
+    cols["zone_rel_speed"] = _zone_rel_speed(data_dir, hours, zone_ids, zones.loc[zone_ids, "borough"], speed_services)
 
     # --- cross-service demand ----------------------------------------------
     if cross_with:
