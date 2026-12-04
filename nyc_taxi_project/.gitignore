@@ -1,0 +1,17 @@
+.venv/
+.mplconfig/
+.cache/
+.jupyter/
+.ipython/
+__pycache__/
+**/__pycache__/
+data/raw/
+data/processed/
+tmp/
+logs/
+results/models/
+*.partial
+
+results/predictions_*.parquet
+*.zip
+.DS_Store
