@@ -25,6 +25,8 @@ Leakage guards built into the definitions
   is complete at ``ts``.
 * Weather is taken from the row of hour ``ts-1`` (observed, not forecast). In
   Open-Meteo, precipitation at time ``T`` is the total of the hour ending at ``T``.
+  Each zone uses its own borough's series (``weather_hourly_borough.csv``: one
+  point per borough plus EWR), so local rain differs across the city.
 
 Known data gaps
 ---------------
@@ -297,6 +299,46 @@ def _log1p(w: pd.DataFrame) -> pd.DataFrame:
 # Main entry point
 # ---------------------------------------------------------------------------
 
+def _weather_by_zone(data_dir: Path, hours: pd.DatetimeIndex,
+                     zone_borough: pd.Series) -> dict[str, np.ndarray]:
+    """Weather features as (n_hours, n_zones) arrays, taken from hour ``ts-1``.
+
+    Uses ``weather_hourly_borough.csv`` (one Open-Meteo point per borough, plus EWR)
+    so each zone gets its own borough's weather; falls back to the single
+    Central Park series ``weather_hourly.csv`` if the borough file is absent.
+    """
+    path = data_dir / "weather_hourly_borough.csv"
+    if path.exists():
+        wb = pd.read_csv(path, parse_dates=["ts"])
+        per_b = {b: g.set_index("ts").reindex(hours) for b, g in wb.groupby("borough")}
+        boroughs = zone_borough.to_numpy()
+        missing = set(boroughs) - set(per_b)
+        if missing:
+            raise ValueError(f"no weather series for boroughs {missing}")
+    else:
+        single = pd.read_csv(data_dir / "weather_hourly.csv", parse_dates=["ts"]).set_index("ts").reindex(hours)
+        per_b, boroughs = {"_all": single}, np.full(len(zone_borough), "_all")
+
+    def feats(wx: pd.DataFrame) -> dict[str, pd.Series]:
+        prev = wx.shift(1)
+        return {
+            "temp_c": prev["temperature_2m"],
+            "precip_mm": prev["precipitation"],
+            "precip_3h_mm": wx["precipitation"].shift(1).rolling(3, min_periods=1).sum(),
+            "snowfall_cm": prev["snowfall"],
+            "is_snow": (prev["snowfall"] > 0).astype(float).where(prev["snowfall"].notna()),
+            "wind_kmh": prev["wind_speed_10m"],
+            "humidity": prev["relative_humidity_2m"],
+        }
+
+    by_b = {b: feats(wx) for b, wx in per_b.items()}
+    out = {}
+    for name in next(iter(by_b.values())):
+        table = pd.DataFrame({b: f[name].to_numpy(dtype="float64") for b, f in by_b.items()})
+        out[name] = table[list(boroughs)].to_numpy()  # column j = zone j's borough
+    return out
+
+
 def build_features(service: str = "yellow", cross_with: str | None = "default",
                    data_dir: Path | str = DATA_DIR, cache: bool = True,
                    refresh: bool = False) -> pd.DataFrame:
@@ -320,7 +362,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}.parquet"
+    cache_path = CACHE_DIR / f"{tag}__wxb.parquet"  # suffix: borough weather version
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")
@@ -386,21 +428,9 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["nbr_wlag_1"] = _long(_log1p(_neighbor_avg(lag1, a_dist)))
     cols["nbr_roll_mean_3"] = _long(_log1p(_neighbor_avg(r3, a_mean)))
 
-    # --- weather observed in the previous hour -----------------------------
-    wx = pd.read_csv(data_dir / "weather_hourly.csv", parse_dates=["ts"]).set_index("ts").reindex(hours)
-    wx_prev = wx.shift(1)
-    precip3 = wx["precipitation"].shift(1).rolling(3, min_periods=1).sum()
-    weather = {
-        "temp_c": wx_prev["temperature_2m"],
-        "precip_mm": wx_prev["precipitation"],
-        "precip_3h_mm": precip3,
-        "snowfall_cm": wx_prev["snowfall"],
-        "is_snow": (wx_prev["snowfall"] > 0).astype(float).where(wx_prev["snowfall"].notna()),
-        "wind_kmh": wx_prev["wind_speed_10m"],
-        "humidity": wx_prev["relative_humidity_2m"],
-    }
-    for name, s in weather.items():
-        cols[name] = np.repeat(s.to_numpy(dtype="float64"), n_z)
+    # --- weather observed in the previous hour, per borough -----------------
+    for name, arr in _weather_by_zone(data_dir, hours, zones.loc[zone_ids, "borough"]).items():
+        cols[name] = arr.ravel()
 
     # --- recent drop-offs into the zone ------------------------------------
     cols["drop_lag_1"] = _long(_log1p(_lag(drop, 1)))

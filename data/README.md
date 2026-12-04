@@ -12,6 +12,7 @@ i.e. the CV period (2023) and the hold-out test year (2024) from the project bri
 | `hourly_fhvhv.parquet` | same (Uber/Lyft/Via, "high-volume FHV") | same (`avg_distance_mi` from `trip_miles`) |
 | `hourly_fhv.parquet` | same (traditional for-hire / black car) | same, `avg_distance_mi` empty |
 | `weather_hourly.csv` | hour | `ts, temperature_2m (°C), precipitation (mm), rain, snowfall (cm), relative_humidity_2m, wind_speed_10m (km/h), weather_code` — Open-Meteo archive (ERA5-based) at Central Park |
+| `weather_hourly_borough.csv` | hour × borough | same columns + `borough`; one Open-Meteo point per borough (Manhattan = Central Park, Brooklyn, Queens, Bronx, Staten Island) plus EWR. **Used by the features** (each zone gets its borough's weather) |
 | `calendar_hourly.csv` | hour | `ts, hour, dow (0=Mon), month, is_weekend, holiday_name, is_holiday, is_holiday_eve, near_holiday (±3 days)` — US + New York State holidays from the `holidays` package |
 | `zones.csv` | zone | `zone_id, borough, zone, service_zone, centroid_x/y (EPSG:2263 ft), lon, lat, area_km2` |
 | `zone_neighbors.csv` | zone pair | `zone_id, neighbor_id, shared_border, dist_km` — polygons touching (50 ft tolerance) ∪ 5 nearest centroids |
@@ -26,7 +27,7 @@ Definitions in the hourly panels:
 Known caveats:
 * **`fhv` zone coverage is poor**: in the raw `fhv` files ~80% of trips have no `PUlocationID`, so its counts are a small, biased subset. Prefer `fhvhv` for the "ride-hail" comparison.
 * Timestamps are naive local time; the DST "missing" hour in March has 0 trips and the repeated November hour is merged into one.
-* Weather is a single point (Central Park) applied to every zone.
+* Weather is one reanalysis grid point per borough (≈10–25 km model grid), not station observations; `weather_hourly.csv` keeps the single Central Park series for reference.
 
 ## Raw data (not committed — ~13 GB)
 
@@ -38,6 +39,7 @@ unzip data/raw/taxi_zones.zip -d data/raw/zones
 python scripts/build_zone_features.py --shp data/raw/zones/taxi_zones/taxi_zones.shp --lookup data/raw/taxi_zone_lookup.csv --out data/processed
 python scripts/build_calendar.py --out data/processed
 python scripts/fetch_weather.py --out data/processed/weather_hourly.csv
+python scripts/fetch_weather_borough.py --out data/processed/weather_hourly_borough.csv
 ```
 
 Sources: NYC TLC Trip Record Data <https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page>
