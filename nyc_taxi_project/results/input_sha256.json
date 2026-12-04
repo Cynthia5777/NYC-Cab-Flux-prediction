@@ -1,0 +1,12 @@
+{
+  "hourly_fhvhv.parquet": "fd7de6d7520fbffe9a679263bd4d89db31a9483545676306990231abd2dd54c6",
+  "weather_hourly_borough.csv": "48d1b11b5b8fe6ede62973820f109d6404669fc4082752b4172e3f87bbb9bf99",
+  "dropoff_speed_hourly.parquet": "3c15a401b02f4fb2aaccbf78d6a2c3363319844da910c0366d9fd75fbf12bc1c",
+  "hourly_yellow.parquet": "4c7dbf9698cf83983b48af008493cd832292677e9720e8ee10c9c67af9b363cb",
+  "weather_hourly.csv": "77dc33408077151ec8557bb22042ca80cd6032ccfe3643e1ea8c724fdf176ca3",
+  "hourly_fhv.parquet": "1301b7ea659c7d5f630de1f59a14c692ab4d5b9c181e163334297090c030a5e1",
+  "zones.csv": "8e0b86c9c570babba7581652b6a2b0499bd33ade0f45b84797fbc4612d199df3",
+  "zone_neighbors.csv": "5258a0b3d740a3496393f34d3ca6a6f17eb6c771fa77ba301e889acaccec1ca2",
+  "calendar_hourly.csv": "852c4c78ef99220142a491b0ada8537848fd5943a8be3c689aaf198de5640813",
+  "hourly_green.parquet": "87c8205d0c88f9593fbdc4f10280d75e6cbe491fd06cac9e0b6d8dccc88bcd0b"
+}

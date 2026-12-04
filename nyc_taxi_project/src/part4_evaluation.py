@@ -20,16 +20,20 @@ def evaluate_all():
         p=pd.read_parquet(ROOT/f'results/predictions_{fleet}.parquet')
         train=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet',
             columns=['time','zone','pickups','lag_168','eligible'])
-        train=train[(train.time<'2024-01-01')&train.eligible]
+        train=train[(train.time<pd.Timestamp('2024-01-01')-pd.Timedelta(hours=168))&train.eligible]
         scale=mase_scale(train)
         threshold=train.groupby('time').pickups.sum().quantile(.95)
         actual_city=p.groupby('time').pickups.sum()
         busy_times=actual_city[actual_city>threshold].index
         p['Borough']=p.zone.map(lookup)
+        if fleet=='green':
+            eligibility=pd.read_csv(ROOT/'results/green_eligibility.csv').set_index('zone_id')
+            p['pickup_eligibility']=p.zone.map(eligibility.green_pickup_eligibility).map({-1:'Unresolved',0:'Street-hail excluded airport',1:'Conservative eligible subset'})
+        p['nonzero_diagnostic']=np.where(p.pickups>0,'Positive observed demand','Zero observed demand')
         p['demand_level']=pd.cut(p.pickups,[-1,0,9,49,np.inf],labels=['Zero','1-9','10-49','50+'])
         models=['SeasonalNaive']+MODEL_NAMES+['XGBoostOwn']
         for name in models:
-            for dimension in ['Borough','hour','demand_level']:
+            for dimension in ['Borough','hour','demand_level']+(['pickup_eligibility','nonzero_diagnostic'] if fleet=='green' else []):
                 for group,sub in p.groupby(dimension,observed=True):
                     summaries.append(dict(fleet=fleet,model=name,dimension=dimension,group=str(group),rows=len(sub),
                                           **metrics(sub.pickups,sub[name],scale)))
@@ -50,13 +54,17 @@ def evaluate_all():
     pd.DataFrame(summaries).to_csv(ROOT/'results/group_errors.csv',index=False)
     pd.DataFrame(busy_records).to_csv(ROOT/'results/busy_periods.csv',index=False)
     pd.DataFrame(paired).to_csv(ROOT/'results/cross_fleet_bootstrap.csv',index=False)
-    # Descriptive correlation on 2023, after removing zone x hour-of-week means.
+    # Align before estimating zone/hour-of-week means: no outage rows in any series.
     series={}
     for fleet in FLEETS:
-        df=pd.read_parquet(ROOT/f'data/processed/hourly_{fleet}.parquet',columns=['time','zone','pickups'])
-        df=df[df.time<'2024-01-01']; df['how']=df.time.dt.dayofweek*24+df.time.dt.hour
-        series[fleet]=(df.pickups-df.groupby(['zone','how']).pickups.transform('mean')).to_numpy()
-    corr=pd.DataFrame(series).corr(); corr.to_csv(ROOT/'results/cross_fleet_residual_correlation.csv')
+        df=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet',columns=['time','zone','pickups','eligible'])
+        df=df[(df.time<'2024-01-01')&df.eligible]
+        series[fleet]=df.set_index(['time','zone']).pickups
+    common=pd.concat(series,axis=1).dropna()
+    times=common.index.get_level_values('time')
+    how=times.dayofweek*24+times.hour
+    residual=common-common.groupby([common.index.get_level_values('zone'),how]).transform('mean')
+    residual.corr().to_csv(ROOT/'results/cross_fleet_residual_correlation.csv')
     table=pd.read_csv(ROOT/'results/test_metrics.csv')
     fig,axes=plt.subplots(1,3,figsize=(12,4.1))
     for ax,fleet in zip(axes,FLEETS):
@@ -73,15 +81,36 @@ def evaluate_all():
     fig.tight_layout(); fig.savefig(ROOT/'figures/hour_errors.png'); plt.close(fig)
     return table
 
-def learning_curves():
+def special_event_ablation():
+    """Exploratory add-on only: frozen main parameters, identical training rows."""
+    catalog=json.loads((ROOT/'results/feature_catalog.json').read_text())
+    records=[]
+    for fleet in FLEETS:
+        frame=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet')
+        frame=frame[frame.eligible]
+        train=frame[frame.time<pd.Timestamp('2024-01-01')-pd.Timedelta(hours=168)]
+        test=frame[frame.time>='2024-01-01']
+        cols=catalog[fleet]['event_augmented']
+        params=json.loads((ROOT/f'results/params_{fleet}.json').read_text())['XGBoost']
+        model,info=fit_model('XGBoost',train,cols,params)
+        pred=predict_model(model,'XGBoost',test,cols)
+        measured=metrics(test.pickups,pred,mase_scale(train))
+        base=pd.read_csv(ROOT/f'results/test_{fleet}.csv').set_index('model').loc['XGBoost']
+        records.append(dict(fleet=fleet,base_RMSLE=base.RMSLE,events_RMSLE=measured['RMSLE'],
+            base_MAE=base.MAE,events_MAE=measured['MAE'],**info))
+        del frame,train,test,model;gc.collect()
+    pd.DataFrame(records).to_csv(ROOT/'results/special_event_ablation.csv',index=False)
+    return pd.DataFrame(records)
+
+def learning_curves(fleets=None, aggregate=True):
     catalogs=json.loads((ROOT/'data/processed/feature_catalog.json').read_text())
-    output=ROOT/'results/learning_curves.csv'
+    output=ROOT/'results'/('learning_curves.csv' if aggregate else f'learning_{fleets[0]}.csv')
     records=pd.read_csv(output).to_dict('records') if output.exists() else []
     done={(r['fleet'],r['model'],int(r['requested_rows'])) for r in records}
-    for fleet in FLEETS:
+    for fleet in (FLEETS if fleets is None else fleets):
         df=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet')
         df=df[df.eligible & (df.time<'2023-12-01')]
-        train=df[df.time<'2023-11-01']; valid=df[df.time>='2023-11-01']
+        train=df[df.time<pd.Timestamp('2023-11-01')-pd.Timedelta(hours=168)]; valid=df[df.time>='2023-11-01']
         cols=catalogs[fleet]['combined']; params=json.loads((ROOT/f'results/params_{fleet}.json').read_text())
         scale=mase_scale(train)
         for n in [25_000,75_000,250_000]:
@@ -98,6 +127,10 @@ def learning_curves():
                 del model; gc.collect()
         del df,train,valid; gc.collect()
     result=pd.DataFrame(records)
+    if aggregate: plot_learning_curves(result)
+    return result
+
+def plot_learning_curves(result):
     fig,axes=plt.subplots(2,3,figsize=(12,6.2))
     for j,fleet in enumerate(FLEETS):
         for name,color in zip(MODEL_NAMES,COLORS):

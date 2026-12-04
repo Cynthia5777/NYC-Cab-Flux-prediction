@@ -1,66 +1,86 @@
-# NYC Taxi Demand Forecasting and Vehicle Repositioning
+# 小组统一版：先看这里
 
-这是 IEOR 4525 项目的完整实验包。Notebook 和英文报告都按同样的五人分工组织。
+## 文件在哪里
 
-1. Person 1：Data Collection & Preprocessing（数据收集与预处理）
-2. Person 2：Feature Engineering（特征工程）
-3. Person 3：Model Training & Cross Validation（模型训练与交叉验证）
-4. Person 4：Evaluation & Comparative Experiments（评估与对比实验）
-5. Person 5：Vehicle Repositioning Optimization（车辆调度优化）
+请克隆**整个仓库**。这一版依赖根目录 `nyc_flux/` 和 `data/processed/`，不要只下载 `nyc_taxi_project/` 子文件夹。
 
-## 打开文件
+- [NYC_Taxi_Project.ipynb](NYC_Taxi_Project.ipynb)：五部分中文讲解，已保存实际运行输出。
+- [NYC_Taxi_Report.pdf](NYC_Taxi_Report.pdf)：英文报告，同样五部分。
+- [NYC_Taxi_Report.docx](NYC_Taxi_Report.docx)：可编辑报告。
+- [results/](results/)：完整实验数字；[data/examples/](data/examples/)：便于阅读的小样例。
+- [根目录小时数据](../data/processed/)：统一的区域×小时表；[天气原始输入表](../data/processed/weather_hourly_borough.csv)。
 
-- `NYC_Taxi_Project.ipynb`：五部分完整代码、说明和运行输出。
-- `NYC_Taxi_Report.docx`：可编辑英文报告，严格五个主板块。
-- `NYC_Taxi_Report.pdf`：同一报告的 PDF 版。
-- `results/`：实际实验产生的指标、调参结果、分组误差、供需调度结果。
-- `figures/`：报告图表。
-- `data/download_manifest.json`：72 个文件的网址、行数、字节数和 SHA-256。
-- `src/`：与 Notebook 一致的可独立运行的 Python 源码，方便各人修改自己的部分。
+五人依次负责：数据整理、特征、模型与交叉验证、评估比较、车辆调度。每人先读对应 Notebook 段落，再看 `src/part1_data.py` 到 `src/part5_optimization.py` 的实现。
 
-`NYC_Taxi_Submission.zip` 是轻量提交包，包含 Notebook（带运行输出）、两种格式的报告、代码、图表和汇总结果。原始行程、特征矩阵、逐行预测及模型缓存留在本机项目文件夹，不放进压缩包。直接打开 Notebook 可以查看已保存的结果；在另一台机器上选择“Run All”会按需重新下载和计算。
+## 本版口径
 
-## 数据与实验约定
+本轮统一输入锁定到组员主分支 `ce629ca`（包含新节日、已完成行程拥堵、去重与冲销清理）。`results/environment.json` 保存数据、代码哈希和软件版本。
 
-数据是 Yellow、Green、High Volume FHV 的 2023 和 2024 全年，每类每月一个文件，共 72 个。另使用 TLC 分区边界及 NOAA 中央公园站天气观测。原始文件完整保存在 `data/raw/`，不包含在轻量提交压缩包里。
+- 核心 Yellow + HVFHV；Green 补充。使用 2023–2024 每个月数据，普通 FHV 不进本次模型。
+- 263 个 zone，包括 EWR；每车种 4,614,072 个原始 zone-hour。早期预热、疑似缺测和 DST 异常目标不参与拟合/评分。
+- 直接调用组员 `nyc_flux`。天气使用六个代表点的 Open-Meteo 再分析，已经是纽约当地时间，不二次换算。天气类别、气温、降水分开。
+- Yellow 2023-09-21 13:00 至 09-25 00:00 的 83 小时作为疑似缺测；过去周填补只用于特征，目标不填补，跨车种同样处理。
+- 春季缺小时、秋季重复小时沿用团队近似：特征季节填补/计数减半，目标排除。不能还原每条行程的真实时区。
+- 拥堵使用组员新 `zone_rel_speed`：上一小时已结束行程的速度，相对于过去六周同一时刻的中位数。Own-only 也限制拥堵来源，防止隐含跨车种数据。
+- 节日更新为 `holiday_federal/holiday_partial_closure/holiday_eve_period`，覆盖 18/16/18 天；特殊事件默认排除，单列探索性增减实验。
+- 同时报告全区域、排除团队六个低活跃区、2023 上半年预定繁忙区的误差。六区列表参考过测试年，因此只作补充诊断；调参仍用全部区域。
+- 五折扩展窗口，继承团队 168 小时训练间隔。六月调参，七至十一月验证，2024 全年滚动测试；固定模型，只更新过去已观测特征。
+- HistoricalMean 平均 log1p 单量；`RMSLE` 就是 log 目标的 RMSE，`MASE` 也在 log 尺度。`MAE/RMSE` 另列原始单量尺度。
+- Green 不按接客范围删除观测（仍做统一去重与冲销清理）；trip_type 街招/派单/未知单独审计。接客范围 1/0/−1 表示明确子集/街招排除/未知。Manhattan 未做完整边界解析，−1 不等于禁止。
+- Green 调度只使用明确的外行政区非机场子集，预测和实际服务评分都执行限制；没有声称覆盖完整 Green 合法运营范围。
+- 只报告本次真实实验数字，不沿用未经匹配实验复核的“天气提升 0.15%”。
 
-2023 年 1–5 月训练、6 月调参；7–11 月执行五折扩展窗口验证；最终用 2023 全年训练、2024 全年测试。2023 年第一周作为滞后特征预热期，每年两个夏令时切换日不纳入建模与评分。模型做的是每小时滚动一步预测，允许使用此前已经观察到的 2024 年需求，不是站在 2023 年底一次预测未来全年。
+## 只读与复现
 
-所有有效行程都参与小时聚合。复杂模型每次最多从相应训练区间抽取 250,000 个区域小时，调参最多 120,000 个；验证和测试不抽样。历史均值基线使用完整训练区间。学习曲线比较相同时间范围内的 25,000、75,000、250,000 个训练样本。抽样和模型随机种子固定为 4525。
+用 Jupyter 打开 Notebook，从第一格运行即可读取已提交的表、图与小样例。默认不会启动大规模下载或训练。
 
-调度是情景模拟，不能宣称是真实运营收益：原始行程数据没有实时空闲车供给。模拟供给只用过去下车量及历史均值构造；同一小时、同一情景下所有模型使用完全相同的供给和成本。每辆车每小时最多服务一单，不模拟行程中的动态周转。报告披露全部假设。
-
-## 在另一台电脑运行
-
-建议 Python 3.12、至少 16 GB 内存、30 GB 可用磁盘。下载耗时取决于网络，完整建模需要较长时间。安装依赖：
+在仓库根目录安装：
 
 ```bash
 python3 -m venv .venv
 source .venv/bin/activate
-python -m pip install -r requirements.txt
-python -m pip install jupyterlab
-python -m jupyter lab NYC_Taxi_Project.ipynb
+python -m pip install -r nyc_taxi_project/requirements.txt notebook
+jupyter notebook nyc_taxi_project/NYC_Taxi_Project.ipynb
 ```
 
-macOS 如果 XGBoost 报 `libomp.dylib` 缺失，安装 OpenMP：`brew install libomp`。项目当前环境已解决该依赖。
+如本机只有 JupyterLab，使用 `jupyter lab`；也可以在 VS Code 选择该 Python 环境打开 Notebook。Apple Silicon 上 XGBoost 可能还需要系统 OpenMP 库。
 
-Notebook 从项目根目录运行。默认 `REBUILD = False`：已有结果会直接展示；缺失结果会执行相应阶段。需要重新跑实验时把 `REBUILD = True`，并根据说明清理对应检查点。为了防止反复消耗时间，调参、交叉验证、学习曲线和优化均支持断点续跑。
-
-命令行也可以按模块运行：
+完整实验可直接从根目录已提交的小时表重算，不需要再下载原始行程：
 
 ```bash
-python src/download_data.py
-python src/run_pipeline.py --stage data
-python src/run_pipeline.py --stage features
-python src/run_pipeline.py --stage models
-python src/run_pipeline.py --stage evaluation
-python src/run_pipeline.py --stage optimization
+python nyc_taxi_project/src/run_pipeline.py --stage all
 ```
 
-实验完成后，运行 `python src/build_report.py` 可从结果表重新生成 Word 报告；可在 Word 中导出 PDF。`python src/build_notebook.py` 会重新组装 Notebook（清除原有单元格输出），之后需重新执行 Notebook 来保存输出。`python src/verify_project.py` 检查数据时序、测试覆盖、调度约束与交付结构。
+阶段参数：`data`、`features`、`models`、`evaluation`、`optimization`。`resume` 从模型阶段继续。训练检查点会复用：**修改特征/模型时，先把旧 `results/` 另存移走，再从 `all` 重跑，不能把两套结果混起来。输入或实现哈希改变时，程序会拒绝复用旧检查点。** `data` 阶段会重新生成范围表和输入校验。
 
-如果修改特征或模型设置，需要移走旧的 `results/params_*.json`、`results/cv_*.csv`、`results/test_*.csv`、`results/predictions_*.parquet`、`results/learning_curves.csv` 和调度检查点，避免继续使用旧结果。修改调度设置后移走 `results/dispatch_detail.csv` 和 `results/dispatch_summary.csv` 再运行第五部分。原始下载文件无需重下。
+全部回归/树模型正式拟合最多抽样 250,000 条训练行，六月调参最多 120,000；验证/测试不抽样。默认并行两个车种任务（`--jobs 1` 可降低内存使用）；完整重跑需要时间和数 GB 内存。每车种 2024 有 2,309,666 个有效测试 zone-hour。
 
-## 五个人如何分工
+交叉验证日志里的“unknown categories”主要来自首次出现的验证月份：线性编码器只用训练月份拟合，把未知月份编码为全零；这是预期处理，不是运行失败。
 
-每人负责对应编号的 Notebook 和报告章节；第三部分输出预测，第四和第五部分读取同一套预测进行比较。真实姓名没有提供，交付物使用 Person 1–5 作为分工标签，不声称某个具体人已经完成工作。报告中的结果来自本项目的实际运行，提交前可由各成员复核、理解并根据课程要求填写姓名。
+## 原始行程与天气
+
+72 个原始 Parquet 共约 13 GB，下载清单在 [data/download_manifest.json](data/download_manifest.json)。GitHub 不存这些大文件、特征矩阵、逐行预测缓存或模型二进制。
+
+```bash
+python nyc_taxi_project/src/download_data.py
+python scripts/aggregate_hourly.py --help
+python nyc_taxi_project/src/audit_data.py --raw data/raw
+```
+
+下载脚本使用团队结构 `data/raw/<service>/`。按根目录 [data/README.md](../data/README.md) 的步骤从原始行程重建小时表，并执行 `scripts/aggregate_dropoff_speed.py` 生成已结束行程速度源。
+
+天气输入、来源脚本、校验值见 [data/external/README.md](data/external/README.md)。该 CSV 是 API 结果整理后的输入表，不是原始 JSON，也不是实时站点观测。
+
+## 重新生成展示文件
+
+完成实验后：
+
+```bash
+python nyc_taxi_project/src/export_examples.py
+python nyc_taxi_project/src/build_notebook.py
+python nyc_taxi_project/src/execute_notebook.py
+python nyc_taxi_project/src/build_report.py
+python nyc_taxi_project/src/verify_project.py --completed
+```
+
+报告生成 Word；PDF 使用能正确排版 Word 的软件导出。提交包脚本包含团队源码与已聚合数据，排除 13 GB 原始行程。调度供给和成本是模拟假设，结果不能说成已实现的运营节省。

@@ -1,0 +1,10 @@
+trip_type,green_pickup_eligibility,trips
+Dispatch,-1.0,10873
+Dispatch,0.0,743
+Dispatch,1.0,43135
+Street-hail,-1.0,793704
+Street-hail,0.0,534
+Street-hail,1.0,517916
+Unknown,-1.0,33735
+Unknown,0.0,55
+Unknown,1.0,46278

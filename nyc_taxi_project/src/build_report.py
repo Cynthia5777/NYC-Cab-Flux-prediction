@@ -3,14 +3,12 @@ from pathlib import Path
 import json,subprocess,sys
 import numpy as np
 import pandas as pd
-import matplotlib
-matplotlib.use('Agg')
-import matplotlib.pyplot as plt
 from docx import Document
 from docx.shared import Inches,Pt,RGBColor
 from docx.oxml import OxmlElement
 from docx.oxml.ns import qn
-from part1_data import ROOT,FLEETS
+ROOT=Path(__file__).resolve().parents[1]
+FLEETS=['yellow','green','fhvhv']
 
 NOTES=[]
 
@@ -61,260 +59,246 @@ def heading(doc,text,level=2):
     if level==1 and not text.startswith('1.'):p.paragraph_format.page_break_before=True
 
 def report_figures(test,dispatch,learning,groups):
-    plt.rcParams.update({'font.size':10,'font.family':'serif','font.serif':['Times New Roman','DejaVu Serif'],
-                         'axes.spines.top':False,'axes.spines.right':False,'savefig.dpi':180})
-    fig,ax=plt.subplots(figsize=(6.5,3.1))
-    names=['HistoricalMean','LinearRegression','Lasso','RandomForest','XGBoost','XGBoostOwn']
-    for i,name in enumerate(names):
-        values=[]
-        for fleet in FLEETS:
-            sub=test[test.fleet==fleet].set_index('model');values.append(sub.loc[name,'MAE']/sub.loc['SeasonalNaive','MAE'])
-        ax.bar(np.arange(3)+(i-2.5)*.12,values,width=.115,label=name)
-    ax.axhline(1,color='black',lw=.8,ls='--');ax.set(xticks=range(3),xticklabels=['Yellow','Green','HVFHV'],ylabel='MAE / test seasonal-naive MAE')
-    ax.legend(fontsize=8,ncol=3,loc='upper center',bbox_to_anchor=(.5,1.30),frameon=False);fig.tight_layout();fig.savefig(ROOT/'figures/report_accuracy.png');plt.close(fig)
-    fig,ax=plt.subplots(figsize=(6.5,3.1))
-    sub=groups[(groups.fleet=='yellow')&(groups.dimension=='hour')].copy();sub['group']=sub['group'].astype(int)
-    for name in ['HistoricalMean','RandomForest','XGBoost','SeasonalNaive']:
-        s=sub[sub.model==name].sort_values('group');ax.plot(s['group'],s.MAE,label=name)
-    ax.set(xlabel='Local hour',ylabel='Yellow-taxi MAE',xticks=[0,4,8,12,16,20,23]);ax.legend(fontsize=8);fig.tight_layout();fig.savefig(ROOT/'figures/report_hours.png');plt.close(fig)
-    fig,axes=plt.subplots(1,2,figsize=(6.5,3.1))
-    for name in ['LinearRegression','Lasso','RandomForest','XGBoost']:
-        s=learning[(learning.fleet=='yellow')&(learning.model==name)].sort_values('requested_rows')
-        axes[0].plot(s.requested_rows,s.MAE,'o-',label=name);axes[1].plot(s.requested_rows,s.train_seconds,'o-',label=name)
-    axes[0].set(xscale='log',ylabel='November MAE',xlabel='Training rows');axes[1].set(xscale='log',yscale='log',ylabel='Training seconds',xlabel='Training rows')
-    from matplotlib.ticker import NullFormatter
-    for axis in axes:
-        axis.set_xticks([25000,75000,250000],labels=['25k','75k','250k'])
-        axis.xaxis.set_minor_formatter(NullFormatter())
-    axes[0].legend(fontsize=7);fig.tight_layout();fig.savefig(ROOT/'figures/report_learning.png');plt.close(fig)
-    fig,ax=plt.subplots(figsize=(6.5,3.2))
-    names=['NoReposition','SeasonalNaive','HistoricalMean','RandomForest','XGBoost','Oracle']
-    for i,name in enumerate(names):
-        values=[]
-        for fleet in FLEETS:
-            s=dispatch[(dispatch.fleet==fleet)&(dispatch.scenario=='base')].set_index('model')
-            values.append(s.loc[name,'realized_cost']/s.loc['NoReposition','realized_cost'])
-        ax.bar(np.arange(3)+(i-2.5)*.12,values,width=.115,label=name)
-    ax.set(xticks=range(3),xticklabels=['Yellow','Green','HVFHV'],ylabel='Realized cost / no-reposition cost');ax.legend(ncol=3,fontsize=8,loc='upper center',bbox_to_anchor=(.5,1.30),frameon=False)
-    fig.tight_layout();fig.savefig(ROOT/'figures/report_dispatch.png');plt.close(fig)
+    import matplotlib
+    matplotlib.use('Agg')
+    import matplotlib.pyplot as plt
+    from matplotlib.ticker import NullLocator
+    # Figures are authored at their printed width, keeping labels readable.
+    plt.rcParams.update({'font.family':'serif','font.serif':['Times New Roman','DejaVu Serif'],'font.size':9,'axes.spines.top':False,'axes.spines.right':False,'savefig.dpi':200})
+    order=['SeasonalNaive','HistoricalMean','LinearRegression','Lasso','RandomForest','XGBoost','XGBoostOwn']
+    colors=['#8995a1','#335c81','#d57a28','#3a8b75','#9c5087','#c34848','#786bc4']
+    fig,axes=plt.subplots(1,3,figsize=(6.5,3.3),sharey=True)
+    for ax,fleet in zip(axes,FLEETS):
+        q=test[test.fleet==fleet].set_index('model').reindex(order)
+        ax.barh(order,q.RMSLE,color=colors);ax.set_title('HVFHV' if fleet=='fhvhv' else fleet.upper(),fontsize=10)
+        ax.tick_params(axis='x',labelsize=8)
+    axes[0].invert_yaxis();fig.supxlabel('RMSE of log1p demand',fontsize=10)
+    fig.tight_layout(pad=.6);fig.savefig(ROOT/'figures/report_accuracy.png');plt.close(fig)
+    fig,axes=plt.subplots(1,3,figsize=(6.5,2.8))
+    for ax,fleet in zip(axes,FLEETS):
+        q=groups[(groups.fleet==fleet)&(groups.dimension=='hour')].copy()
+        q['group']=q['group'].astype(int)
+        for name,color in [('SeasonalNaive','#8995a1'),('HistoricalMean','#335c81'),('XGBoost','#c34848')]:
+            v=q[q.model==name].sort_values('group');ax.plot(v['group'],v.MAE,label=name,color=color)
+        ax.set_title('HVFHV' if fleet=='fhvhv' else fleet.upper(),fontsize=10);ax.set_xticks([0,6,12,18,23]);ax.tick_params(labelsize=8)
+    axes[0].set_ylabel('Count MAE');fig.supxlabel('Local target hour',fontsize=10)
+    fig.legend(*axes[0].get_legend_handles_labels(),loc='upper center',ncol=3,fontsize=8,frameon=False)
+    fig.tight_layout(rect=[0,0,1,.87],pad=.6);fig.savefig(ROOT/'figures/report_hours.png');plt.close(fig)
+    fig,axes=plt.subplots(2,3,figsize=(6.5,3.6))
+    names=['HistoricalMean','LinearRegression','Lasso','RandomForest','XGBoost']
+    for j,fleet in enumerate(FLEETS):
+        for name,color in zip(names,colors[1:]):
+            q=learning[(learning.fleet==fleet)&(learning.model==name)].sort_values('requested_rows')
+            axes[0,j].plot(q.requested_rows/1000,q.RMSLE,'o-',ms=3,label=name,color=color)
+            axes[1,j].plot(q.requested_rows/1000,q.train_seconds,'o-',ms=3,color=color)
+        axes[0,j].set_title('HVFHV' if fleet=='fhvhv' else fleet.upper(),fontsize=10)
+        for ax in axes[:,j]:ax.set_xscale('log');ax.set_xticks([25,75,250],['25','75','250']);ax.xaxis.set_minor_locator(NullLocator());ax.tick_params(labelsize=8)
+        axes[1,j].set_yscale('log')
+    axes[0,0].set_ylabel('Log RMSE');axes[1,0].set_ylabel('Fit seconds')
+    fig.supxlabel('Training rows (thousands)',fontsize=10)
+    fig.legend(*axes[0,0].get_legend_handles_labels(),loc='upper center',ncol=3,fontsize=8,frameon=False)
+    fig.tight_layout(rect=[0,0,1,.85],pad=.6);fig.savefig(ROOT/'figures/report_learning.png');plt.close(fig)
+    order=['NoReposition']+order+['Oracle']
+    fig,axes=plt.subplots(1,3,figsize=(6.5,3.7),sharey=True)
+    for ax,fleet in zip(axes,FLEETS):
+        q=dispatch[(dispatch.fleet==fleet)&(dispatch.scenario=='base')].set_index('model').reindex(order)
+        ax.barh(order,100*q.realized_cost/q.loc['NoReposition','realized_cost'],color=[{'XGBoost':'#c34848','XGBoostOwn':'#786bc4','Oracle':'#3a8b75'}.get(name,'#8995a1') for name in order])
+        ax.axvline(100,color='black',lw=.7,ls='--');ax.set_title('HVFHV' if fleet=='fhvhv' else fleet.upper(),fontsize=10);ax.tick_params(axis='x',labelsize=8)
+    axes[0].invert_yaxis();fig.supxlabel('Scenario cost / no-reposition cost (%)',fontsize=10)
+    fig.tight_layout(pad=.6);fig.savefig(ROOT/'figures/report_dispatch.png');plt.close(fig)
 
 def main():
-    audit=pd.read_csv(ROOT/'results/data_audit.csv');manifest=pd.read_json(ROOT/'data/download_manifest.json')
-    test=pd.read_csv(ROOT/'results/test_metrics.csv');cv=pd.read_csv(ROOT/'results/cross_validation.csv')
-    learning=pd.read_csv(ROOT/'results/learning_curves.csv');groups=pd.read_csv(ROOT/'results/group_errors.csv')
-    busy=pd.read_csv(ROOT/'results/busy_periods.csv');cross=pd.read_csv(ROOT/'results/cross_fleet_bootstrap.csv')
-    dispatch=pd.read_csv(ROOT/'results/dispatch_summary.csv')
-    assert len(test)==21 and len(cv)==75 and len(learning)==45 and len(dispatch)==108
-    report_figures(test,dispatch,learning,groups)
-    doc=Document();section=doc.sections[0]
+    doc=Document()
+    section=doc.sections[0]
     section.page_width=Inches(8.5);section.page_height=Inches(11)
     section.top_margin=section.bottom_margin=section.left_margin=section.right_margin=Inches(1)
-    for name in ['Normal','Title','Heading 1','Heading 2','Heading 3','Caption']:
-        style=doc.styles[name];style.font.name='Times New Roman';style.font.color.rgb=RGBColor(0,0,0)
-        fonts=style.element.get_or_add_rPr().get_or_add_rFonts()
-        for attr in ['asciiTheme','hAnsiTheme','eastAsiaTheme','cstheme','csTheme']:
-            fonts.attrib.pop(qn('w:'+attr),None)
-        for attr in ['ascii','hAnsi','eastAsia','cs']:fonts.set(qn('w:'+attr),'Times New Roman')
-        style.font.size=Pt(12 if name=='Normal' else 18 if name=='Title' else 15 if name=='Heading 1' else 12)
-        style.paragraph_format.line_spacing=1.1;style.paragraph_format.space_after=Pt(6)
-        if name.startswith('Heading'):style.paragraph_format.space_before=Pt(12);style.paragraph_format.keep_with_next=True
-    for b in doc.styles['Title'].element.xpath('./w:pPr/w:pBdr/w:bottom'):b.set(qn('w:val'),'nil')
+    for style in doc.styles:
+        if style.type in (1,2):
+            style.font.name='Times New Roman';style.font.color.rgb=RGBColor(0,0,0)
+            fonts=style.element.xpath('.//w:rFonts')
+            for f in fonts:
+                for attr in ['asciiTheme','hAnsiTheme','eastAsiaTheme','cstheme']:
+                    f.attrib.pop(qn('w:'+attr),None)
+                for attr in ['ascii','hAnsi','eastAsia','cs']:f.set(qn('w:'+attr),'Times New Roman')
+    normal=doc.styles['Normal'];normal.font.size=Pt(12)
+    normal.paragraph_format.line_spacing=1.1;normal.paragraph_format.space_after=Pt(6)
+    doc.styles['Title'].font.size=Pt(18)
+    for border in doc.styles['Title'].element.xpath('./w:pPr/w:pBdr/w:bottom'):border.set(qn('w:val'),'nil')
+    for name,size in [('Heading 1',15),('Heading 2',13)]:
+        doc.styles[name].font.size=Pt(size);doc.styles[name].paragraph_format.keep_with_next=True
     footer=section.footer.paragraphs[0];footer.alignment=1
-    fld=OxmlElement('w:fldSimple');fld.set(qn('w:instr'),'PAGE');footer._p.append(fld)
+    field=OxmlElement('w:fldSimple');field.set(qn('w:instr'),'PAGE');footer._p.append(field)
     doc.add_heading('NYC Taxi Demand and Repositioning',0)
-    paragraph(doc,'IEOR 4525 project report | 2023–2024 data | Five-part team structure'.replace(' | ','\n'))
-    winners=test.loc[test.groupby('fleet').MAE.idxmin()]
-    intro='This study evaluates next-hour taxi-zone demand forecasts and their operational value in a vehicle-repositioning simulation. '
-    intro+='The lowest 2024 MAE is achieved by '+', '.join(f'{r.model} for {r.fleet} ({r.MAE:.3f})' for r in winners.itertuples())+'. '
-    intro+='All reported empirical results come from executed code. The five sections below correspond directly to the five notebook sections and team responsibilities.'
-    paragraph(doc,intro)
+    paragraph(doc,'IEOR 4525 project | Unified five-part study'.replace(' | ',' — '))
+    test=pd.read_csv(ROOT/'results/test_metrics.csv')
+    cv=pd.read_csv(ROOT/'results/cross_validation.csv')
+    dispatch=pd.read_csv(ROOT/'results/dispatch_summary.csv')
+    learning=pd.read_csv(ROOT/'results/learning_curves.csv')
+    cross=pd.read_csv(ROOT/'results/cross_fleet_bootstrap.csv')
+    groups=pd.read_csv(ROOT/'results/group_errors.csv')
+    audit=pd.read_csv(ROOT/'results/data_audit.csv')
+    if '--skip-figures' not in sys.argv:report_figures(test,dispatch,learning,groups)
+    if '--figures-only' in sys.argv:return
+    for fleet in ['yellow','fhvhv']:
+        sub=test[(test.fleet==fleet)&test.model.isin(['HistoricalMean','LinearRegression','Lasso','RandomForest','XGBoost'])]
+        best=sub.loc[sub.RMSLE.idxmin()]
+        paragraph(doc,f'On held-out 2024 {fleet.upper()} trips, {best.model} has the lowest log-scale RMSE among the five required models ({best.RMSLE:.4f}); its count-scale MAE is {best.MAE:.3f} pickups per zone-hour. These results use the unified nyc_flux preprocessing described below.')
+    paragraph(doc,'Yellow taxis and high-volume for-hire vehicles (HVFHV, including Uber/Lyft) form the main study; green taxis provide a supplementary comparison. The five sections align with the five team responsibilities. The accompanying notebook explains the inputs, transformations and outputs with short worked examples. All reported numerical results are generated from the committed result tables.')
 
-    heading(doc,'1. Data Collection & Preprocessing',1)
-    paragraph(doc,'Person 1 responsibility: source acquisition, quality controls and complete hourly panels.')
-    paragraph(doc,'We downloaded all 24 monthly files for each of Yellow Taxi, Green Taxi and High Volume For-Hire Vehicle (HVFHV) trips. Ordinary FHV is a different dataset and is outside the chosen scope. The study uses pickup/dropoff timestamps and taxi-zone identifiers; fares and passenger counts do not define the target.',
-        ('New York City Taxi and Limousine Commission, “TLC Trip Record Data,” monthly files for 2023–2024 and taxi-zone lookup/boundaries, accessed December 3, 2026.',
-         'TLC Trip Record Data','https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page'))
-    totals=audit.groupby('fleet')[['raw_rows','valid_pickups','invalid_duration_rows']].sum().reset_index()
-    totals['GB']=totals.fleet.map(manifest.groupby('fleet').bytes.sum()/1e9)
-    caption(doc,'Table 1. Full-source counts before model sampling. Invalid-duration records may still contribute valid pickups.')
-    table(doc,totals.rename(columns={'fleet':'Fleet','raw_rows':'Raw trips','valid_pickups':'Valid NYC pickups','invalid_duration_rows':'Invalid duration'}),[.65,1.35,1.5,1.65,1.35])
-    paragraph(doc,f'The manifest contains 72 verified Parquet files totaling {manifest.bytes.sum()/1e9:.2f} GB and {manifest.rows.sum():,} records. SHA-256 hashes, exact URLs and row counts are included in data/download_manifest.json. Each monthly file is scanned independently using projected columns, then cached as small hourly aggregates. This bounds memory without sampling the underlying trip population.')
-    heading(doc,'1.1 Cleaning rules and panel construction')
-    paragraph(doc,'A pickup must fall within the calendar month named in its file and have a zone in one of the five NYC boroughs. Newark, unknown and unavailable locations are excluded, leaving 262 zones. We do not deduplicate identical four-field records: simultaneous distinct trips can share timestamps and zones, and the data lack a universal trip ID. Missing zone-hours are filled with zero, so low-demand zones remain represented.')
-    paragraph(doc,'For completion-based predictors only, a trip must have a valid destination and a positive duration no greater than 180 minutes. The three-hour ceiling is a permissive local-trip screen against extreme timestamp errors, although it can exclude genuine long journeys. A suspicious duration does not remove an otherwise valid pickup. Dropoffs are indexed at completion time and can cross into the next month. Thus an ongoing trip cannot reveal its future realized duration to an earlier forecast. Excluded counts are recorded in results/data_audit.csv.')
-    paragraph(doc,'The panel has 4,596,528 zone-hour rows per fleet (17,544 civil hours × 262 zones). Source timestamps lack UTC offsets. We retain local civil-hour bins and exclude the two daylight-saving transition dates in each year from modeling and scoring. The first 168 hours of 2023 provide lag warm-up. Weekly lags align by local clock; around DST they are not always exactly 168 elapsed hours. Autumn duplicated-hour information is not recoverable. The remaining lag windows may still reflect the transition, a limitation of this treatment.')
-    heading(doc,'1.2 External data and reproducibility')
-    paragraph(doc,'Weather comes from NOAA Central Park station 72505394728. We use temperature and one-hour precipitation with valid quality flags, convert UTC observations to New York time, and retain missingness indicators. The original NOAA access endpoint had migrated, so the files were retrieved from NOAA’s public Global Hourly S3 archive.',
-        ('NOAA National Centers for Environmental Information, “Global Hourly – Integrated Surface Database,” Central Park station 72505394728, 2023–2024.',
-         'Global Hourly – Integrated Surface Database','https://www.ncei.noaa.gov/products/land-based-station/integrated-surface-database'))
-    paragraph(doc,'The package includes a five-part executable notebook, modular Python sources, dependency versions, cached results and verification checks. Random seed 4525 is fixed. Three CPU threads are used for model fitting. Raw trips are stored separately because of their size. The current TLC geometry snapshot is static and was retrieved in 2026; historical boundary revisions are not reconstructed. Zero-filling assumes an absent trip record means no pickup; source reporting gaps cannot be distinguished from true zero demand using these files alone.')
+    heading(doc,'1. Data Collection and Preprocessing',1)
+    paragraph(doc,'Person 1 provides audited hourly demand panels and documented data-quality decisions. We use all 24 monthly files for each of Yellow, Green and HVFHV during 2023–2024. Ordinary FHV is excluded from these experiments. Download links and SHA256 hashes are recorded in data/download_manifest.json.',
+        ('New York City Taxi and Limousine Commission, “TLC Trip Record Data,” monthly trip files and zone metadata, accessed December 4, 2026.','TLC Trip Record Data','https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page'))
+    paragraph(doc,'The canonical inputs are the team’s root data/processed tables. Every service uses 263 location IDs, including Newark Airport (EWR), on 17,544 local clock-hour slots: 4,614,072 rows per service. This shared grid makes cross-service lags comparable. It does not imply identical service rights or demand distributions. IDs outside 1–263 are not in the panel. The updated team cleaning keeps one copy of an exactly duplicated row and removes Yellow/Green negative-fare rows matched to a positive-fare trip by vendor, pickup/dropoff times and zones. Unmatched negative-fare rows remain. Aggregation retains zero-pickup hours and accepts pickups in each file’s nominal month.')
+    a=audit[['fleet','zones','zone_hours','valid_pickups']].copy();a.columns=['Service','Zones','Zone-hours','Observed pickups']
+    caption(doc,'Table 1. Canonical panels before target exclusions or feature imputation.');table(doc,a,[.9,.7,1.55,3.35],decimals=0)
+    heading(doc,'1.1 Suspected September recording gap')
+    gap=pd.read_csv(ROOT/'results/september_gap_audit.csv')
+    totals=gap.groupby('fleet')[['pickups','previous_week','airport_pickups']].sum()
+    y=totals.loc['yellow']
+    paragraph(doc,f'Yellow records fall sharply from September 21, 2023 at 13:00 through September 24 at 23:00, an 83-hour interval. They contain {int(y.pickups):,} pickups compared with {int(y.previous_week):,} in the same hours one week earlier ({100*y.pickups/y.previous_week:.1f}%). The three airport zones still contain {int(y.airport_pickups):,} pickups; their counts are not literally zero. HVFHV does not show the same collapse. This evidence supports treating the period as a suspected recording gap, but does not establish an official cause or the true missing-trip count.')
+    paragraph(doc,'These 83 yellow hours are excluded as targets. When a lag, rolling, neighbor, dropoff or congestion feature reads a gap hour, its input is replaced by the most recent non-gap observation at the same hour of week, stepping backward by 168 hours. A flag identifies rows affected by imputation. Cross-service features reading yellow use the same repair. This is a retrospective quality rule; an operational system would need an online outage detector. There is no imputed ground truth in the evaluation.')
+    heading(doc,'1.2 Local time and daylight saving')
+    paragraph(doc,'TLC pickup times are local timestamps without offsets, so the repeated autumn 01:00 cannot be separated into two physical hours. We keep the team’s local-time convention. The nonexistent spring hour is seasonally filled for feature inputs; the merged autumn count is divided by two as an average-hour approximation. All four transition hours across 2023–2024 are excluded as prediction targets. Ordinary lags near transitions follow clock-hour slots, not guaranteed elapsed-hour spacing. No attempt is made to reconstruct exact UTC trip times.')
+    paragraph(doc,'The Open-Meteo input is already labeled in America/New_York local time and is not converted again. The two-hour autumn aggregation and hour-slot weather alignment remain approximations. A sensitivity analysis excluding wider windows around transitions would be useful future work; this report does not claim that such a sensitivity test was run.')
+    heading(doc,'1.3 Green trips and service geography')
+    paragraph(doc,'Street-hail eligibility excludes Manhattan south of East 96th Street and West 110th Street and New York City airports. The prearranged exclusion in the 2023 TLC resolution concerns the Manhattan area; it does not justify treating the street-hail airport ban as a blanket dispatch ban.',
+        ('New York City Taxi and Limousine Commission, “Resolution Approving Street Hail Livery Pilot Program,” May 3, 2023, p. 1 and notes 1–2.','Resolution Approving Street Hail Livery Pilot Program','https://www.nyc.gov/assets/tlc/downloads/pdf/SHL_Pilot_Resolution_05_03_2023.pdf'))
+    types=pd.read_csv(ROOT/'results/green_trip_type_audit.csv').groupby('trip_type').trips.sum().reset_index()
+    paragraph(doc,'We audit trip_type before applying any geographical interpretation: 1 denotes street-hail, 2 dispatch, and other or missing values remain unknown. This field is not infallible because the driver can modify it. This type audit includes all in-month rows, including unknown location IDs; the canonical forecasting panel retains IDs 1–263. No row is removed merely because its pickup eligibility is excluded or unresolved. Low counts are not automatically treated as data gaps.',
+        ('New York City Taxi and Limousine Commission, “Data Dictionary—LPEP Trip Records,” March 18, 2025, trip_type definition, p. 1.','Data Dictionary—LPEP Trip Records','https://www.nyc.gov/assets/tlc/downloads/pdf/data_dictionary_trip_records_green.pdf'))
+    table(doc,types.rename(columns={'trip_type':'Recorded type','trips':'Raw rows, 2023–2024'}),[3.5,3.])
+    elig=pd.read_csv(ROOT/'results/green_eligibility.csv');n_allowed=int(elig.green_dispatch_subset.sum());n_geo=int((elig.green_pickup_eligibility==1).sum())
+    paragraph(doc,f'For a conservative zone-level representation, {n_geo} Bronx, Brooklyn, Queens and Staten Island zones outside JFK/LGA are marked eligible. JFK/LGA are marked street-hail excluded; all Manhattan zones and EWR remain unresolved, as do airport dispatch permissions. Unresolved means not classified, not prohibited. This deliberately omits eligible Upper Manhattan areas instead of inventing a precise boundary from zone centroids. The two eligibility fields are static geography indicators, potentially redundant with zone ID. They are not complete regulatory maps. The additional six-zone scenario exclusion leaves {n_allowed} Green dispatch destinations.')
 
     heading(doc,'2. Feature Engineering',1)
-    paragraph(doc,'Person 2 responsibility: build the response and predictors with explicit information timing.')
-    paragraph(doc,'For zone z and target hour t, the response is y(z,t) = log(1 + pickups(z,t)). The forecast is issued at the beginning of t. Every trip-derived predictor ends before t, assuming an operational stream would make past events available promptly. Monthly public releases support retrospective research, not live deployment by themselves.')
-    feature_rows=[
-      ['Spatial','Zone, borough, projected centroid','Static; four nearest centroids define neighbors'],
-      ['Calendar','Hour, weekday, month, federal holiday','Known in advance; US federal observance calendar'],
-      ['Demand lags','1, 2, 3, 24 and 168 civil hours','Previous hours only'],
-      ['Rolling means','3, 24 and 168 hours','Shift by one hour before rolling'],
-      ['Trends','3h mean − 24h mean; lag1 − lag24','Short-term change relative to daily context'],
-      ['Nearby demand','Four-neighbor mean at t−1','Geographic proximity, not road adjacency'],
-      ['Weather','Temperature, precipitation, missing flag','Observations delayed two hourly bins'],
-      ['Recent completions','Dropoffs at t−1 and over past 3h','Completed trips only'],
-      ['Congestion proxy','Mean completed-trip duration over 3h','Duration-weighted by number of completed trips'],
-      ['Other fleets','Other-fleet lags 1, 24 and 168','Six added predictors for each target fleet']]
-    table(doc,pd.DataFrame(feature_rows,columns=['Family','Variables','Availability / interpretation']),[1.,2.5,3.])
-    heading(doc,'2.1 Window choices and missing values')
-    paragraph(doc,'Three hours smooth short-term noise while remaining responsive; 24 hours summarize a daily cycle; 168 hours summarize a weekly cycle. The trend contrasts distinguish rapid changes from the broader demand level. Four nearest centroids provide a simple, deterministic local-demand signal. These choices are fixed before testing, not optimized on 2024 outcomes. Centroid proximity can connect zones across water and does not describe feasible routes.')
-    weather=pd.read_parquet(ROOT/'data/processed/weather_hourly.parquet')
-    paragraph(doc,f'Weather has {weather.temperature_lag2.notna().mean():.2%} temperature coverage and {weather.precipitation_lag2.notna().mean():.2%} precipitation coverage across the study grid after lagging. Temperature is carried forward for at most six hours, then missing values remain missing. Precipitation is not imputed as zero. A two-bin lag adds reporting tolerance but does not prove that all historical observations were available in their final archived form at that time.')
-    paragraph(doc,'Imputation medians and numeric scales are learned only from each training sample. XGBoost handles numeric missing values directly. Linear regression and Lasso use signed-log numeric transforms followed by standardization, reducing skew while preserving negative trends and below-zero temperatures. Categorical columns use one-hot indicators with a reference category dropped. The random forest uses category codes and coordinates; numeric ordering of zone labels is a limitation. XGBoost uses fixed domain categories with native categorical splits. One Central Park weather station approximates citywide conditions and cannot capture all local precipitation differences.')
-    heading(doc,'2.2 Leakage and cross-fleet design')
-    paragraph(doc,'At each test hour, earlier realized 2024 observations may enter the lag features. This is valid rolling one-hour forecasting; it is not a forecast of the entire year made on December 31, 2023. No model is refit on 2024 labels. The own-fleet model uses its own demand history, completions, spatial and weather predictors. The combined model adds the other two fleets’ lagged demand while keeping the target, training rows and model settings unchanged.')
-    paragraph(doc,'Automated checks compare stored lag columns against the exact prior rows of the complete zone-hour panel and confirm that completion-time predictors use previous-hour dropoffs. This validates time alignment; it does not establish that a production data feed would have zero delay.')
+    paragraph(doc,'Person 2 converts the panels into one row per zone and target hour t. The forecast is issued at t for pickups during [t,t+1 hour). The response is y=log(1+pickups). Recent histories use hours before t; calendar features describe the known target hour. The root nyc_flux/features.py is the single source of feature definitions, with an adapter exposing readable column names to the five-part study.')
+    rows=[['Zone and calendar','Zone, borough, hour, weekday, month, weekend and cyclic hour/weekday encodings.'],
+      ['Holidays','Three closure/eve groups by the updated team calendar; special events excluded by default.'],
+      ['Own history','Lags 1/2/3/24/168; prior 3/24-hour means; log-level trend; same hour over up to four past weeks.'],
+      ['Neighbors','Mean and distance-weighted neighbor demand at lag 1; neighbor three-hour mean.'],
+      ['Weather','Separate categorical weather type, temperature and precipitation; three-hour rain, snow, wind and humidity.'],
+      ['Dropoffs','Previous-hour dropoffs and three-hour sum, counted at completion time.'],
+      ['Congestion','Last-hour completed-trip speed relative to a past six-week same-hour baseline.'],
+      ['Cross-service','Other-service demand at lags 1/24 and prior three-hour mean.'],
+      ['Quality and Green scope','Affected-input imputation flag; Green pickup/dispatch eligibility indicators.']]
+    table(doc,pd.DataFrame(rows,columns=['Block','Definition']),[1.25,5.25])
+    paragraph(doc,'Count-like predictors are already stored as log1p values. The three-hour window follows short changes; the 24-hour window provides a daily reference; 168-hour lags represent weekly periodicity. Long-window features use only prior observations. The first 168 hours are excluded because the seasonal reference is unavailable. Training-fold medians and scalers are fitted inside each model pipeline, never on the full two-year feature matrix.')
+    holidays=pd.read_csv(ROOT/'results/holiday_counts.csv').rename(columns={'Unnamed: 0':'Feature','days':'Days'})
+    table(doc,holidays,[4.5,2.])
+    paragraph(doc,'The calendar groups are holiday_federal, holiday_partial_closure and holiday_eve_period. The first contains selected broad-closure federal holidays, not every federal holiday. Columbus Day and Veterans Day are in partial closure; weekday religious/cultural dates from the team list are also included there. Weekend occurrences are omitted as a modeling convention, not evidence of no demand effect. The six flags and their dates are exported in calendar_dates.csv. UN General Assembly, gridlock and large public events form a separate optional feature group, excluded from the main experiment.')
+    heading(doc,'2.1 Weather source and category encoding')
+    paragraph(doc,'The team’s weather table covers one representative point for each of five boroughs and EWR. Zones use their borough series. Open-Meteo supplies archived weather reanalysis, not a network of observed taxi-zone stations. The checked-in hourly CSV is the exact pre-feature input; scripts/fetch_weather_borough.py records the acquisition method. A checksum pins the input used in this run.',
+        ('Open-Meteo, “Historical Weather API,” reanalysis data and hourly variables, accessed December 4, 2026.','Historical Weather API','https://open-meteo.com/en/docs/historical-weather-api'))
+    paragraph(doc,'Weather type groups WMO codes into clear, cloudy (including fog), drizzle, rain and snow. It is distinct from numeric temperature and precipitation. Linear regression, Lasso and random forest one-hot encode categorical inputs; XGBoost uses native categorical splits. Unknown categories are not inferred from test targets. Weather uses the previous labeled hour; three-hour precipitation also excludes the target hour. Archive lagging avoids target-hour values but cannot prove the finalized data were available at the original forecast time. This is a retrospective proxy, not a live-weather backtest.')
+    heading(doc,'2.2 Congestion timing and cross-service comparison')
+    paragraph(doc,'The updated team congestion source aggregates trips by completion hour and dropoff zone, storing additive trip counts, miles and minutes. zone_rel_speed is log(baseline speed / last-hour speed), with a median of up to six previous same-hour-of-week speeds as baseline. Sparse zone speeds shrink toward their borough with 20 pseudo-trips. Only trips completed before the forecast enter. Source cleaning restricts duration to 1–180 minutes, distance to (0,100) miles and speed to at most 80 mph. This completion-based sample can still overrepresent faster trips; normalization is not proof that selection bias disappears. Known source gaps are seasonally repaired before pooling. The pickup gap is extended by three completion hours, and affected current/baseline inputs are flagged.')
+    paragraph(doc,'Combined models add HVFHV history for Yellow and Green, and Yellow history for HVFHV. Own models remove those three predictors and use an own-service-only imputation flag. Yellow/HVFHV own-only congestion is also recomputed from that service alone, so the shared road-speed input cannot hide cross-service information. The source has no Green speed aggregate, so Green Own omits congestion. Sampled training rows and selected XGBoost parameters are fixed. The comparison tests information restrictions, not independently optimized pipelines.')
 
-    heading(doc,'3. Model Training & Cross Validation',1)
-    paragraph(doc,'Person 3 responsibility: fit the required sequence of models, select settings without test leakage, and produce predictions.')
-    table(doc,pd.DataFrame([
-        ['Historical mean','Arithmetic mean pickups by zone × weekday × hour; fallback to zone mean'],
-        ['Linear regression','Least-squares fit to log1p demand using one-hot and scaled numeric features'],
-        ['Lasso','Linear regression with L1 coefficient penalty; alpha selected on June'],
-        ['Random forest','70 trees, depth 16, minimum leaf 10, 70% bootstrap sample, 80% features'],
-        ['XGBoost','Histogram boosting on log1p demand; June parameter sweep'],
-        ['Seasonal naive','Additional benchmark: repeat the previous week’s same-hour count']
-    ],columns=['Model','Specification']),[1.35,5.15])
-    paragraph(doc,'One-hot encoding represents each category as a binary indicator rather than an ordered number. Lasso minimizes squared residual loss plus alpha times the sum of absolute coefficients. Larger alpha increases shrinkage and can set coefficients to zero; the sweep uses 0.0001, 0.001, 0.01 and 0.1.',
-        ('scikit-learn developers, “Linear Models,” Lasso formulation and regularization behavior, documentation accessed December 3, 2026.',
-         'Linear Models','https://scikit-learn.org/stable/modules/linear_model.html#lasso'))
-    heading(doc,'3.1 Temporal protocol and sampling')
-    split=[['Tuning','Jan–May 2023','Jun 2023'],['Fold 1','Jan–Jun 2023','Jul 2023'],['Fold 2','Jan–Jul 2023','Aug 2023'],
-           ['Fold 3','Jan–Aug 2023','Sep 2023'],['Fold 4','Jan–Sep 2023','Oct 2023'],['Fold 5','Jan–Oct 2023','Nov 2023'],
-           ['Final test','Jan–Dec 2023','Jan–Dec 2024']]
-    table(doc,pd.DataFrame(split,columns=['Stage','Training interval','Validation / test']),[1.25,2.6,2.65])
-    paragraph(doc,'The tuning interval precedes every reported cross-validation fold. MAE in original pickup units selects the June settings. Models then retain those settings across folds and final testing. No random split is applied to the time axis. For laptop feasibility, each fitted regressor uses at most 250,000 rows sampled only from its training interval; tuning uses at most 120,000. Historical means use the full interval. Validation and test rows are not sampled. The test has 2,288,832 rows per fleet: 8,736 eligible hours × 262 zones.')
-    paragraph(doc,'To fit Lasso efficiently at a strict tolerance, we center its sparse design through sufficient statistics and factor the Gram matrix into a smaller equivalent design. Scaling preserves the original squared-error objective and L1 penalty. The solution is still Lasso; a numerical equivalence test against a direct scikit-learn fit verifies predictions on a collinear fixture. Iteration counts and duality gaps are retained with the results.')
-    paragraph(doc,'Predictions from log-scale regressors are transformed by expm1 and floored at zero. No residual-smearing correction is applied, so they should not be interpreted as unbiased conditional count means. This is consistent with using MAE for selection, but can understate peaks and affect shortage-sensitive decisions. HistoricalMean directly averages counts and therefore uses a different loss-aligned summary.')
-    heading(doc,'3.2 Hyperparameter experiments')
-    paragraph(doc,'Boosting adds trees sequentially; learning rate scales each new contribution. More trees increase fitting capacity, and depth limits interactions. Minimum child weight requires sufficient summed Hessian in a split child. Row/column subsampling randomizes observations/features. L1 and L2 penalties shrink leaf weights. We vary these individually around a fixed baseline; interactions between settings are not exhaustively searched.',
-        ('XGBoost developers, “XGBoost Parameters,” tree booster parameters, documentation accessed December 3, 2026.',
-         'XGBoost Parameters','https://xgboost.readthedocs.io/en/stable/parameter.html'))
-    settings=[]
-    for fleet in FLEETS:
-        params=json.loads((ROOT/f'results/params_{fleet}.json').read_text())
-        x=params['XGBoost'];settings.append([fleet,f"{params['Lasso']['alpha']:g}",x['n_estimators'],x['learning_rate'],x['max_depth'],x['min_child_weight'],x['subsample'],x['colsample_bytree'],x['reg_alpha'],x['reg_lambda']])
-    table(doc,pd.DataFrame(settings,columns=['Fleet','Lasso α','Trees','Rate','Depth','Child','Rows','Cols','L1','L2']),[.65,.65,.65,.65,.65,.65,.65,.65,.65,.65],decimals=3)
-    paragraph(doc,'The full baseline is 140 trees, rate 0.07, depth 6, child weight 5, full row/column sampling, L1 = 0 and L2 = 1. Alternatives use 280 trees; rate 0.03 or 0.14; depth 4 or 8; child weight 20; row fraction 0.7; column fraction 0.7; L1 = 1; or L2 = 10. Each fleet has 11 XGBoost and four Lasso tuning fits. Exact June errors and fit times are in results/tuning_<fleet>.csv.')
+    heading(doc,'3. Model Training and Cross Validation',1)
+    paragraph(doc,'Person 3 fits five required methods: HistoricalMean, LinearRegression, Lasso, RandomForest and XGBoost. HistoricalMean averages log1p demand by zone, weekday and hour, falling back to zone or global means; this matches the team baseline definition. SeasonalNaive supplies an additional reference from the preceding week. Predictions are transformed back with expm1 and clipped at zero. There is no count-mean bias correction, so an inverse log prediction should not be interpreted as an unbiased conditional count mean.')
+    heading(doc,'3.1 Chronological tuning and evaluation')
+    folds=[]
+    for month in range(7,12):
+        start=pd.Timestamp(2023,month,1)
+        folds.append([month-6,'Jan 8, 2023',(start-pd.Timedelta(hours=169)).strftime('%b %d, %H:%M'),start.strftime('%B 2023')])
+    table(doc,pd.DataFrame(folds,columns=['Fold','Train starts','Last train hour','Validation']),[.55,1.6,2.05,2.3])
+    paragraph(doc,'We preserve the team’s default seven-day gap between training and validation. Thus the expanding folds follow the assignment’s July–November sequence but truncate each nominal training month by seven days. Tuning uses January–May history with the same gap before June. Final fitting ends December 24, 2023 at 23:00; all eligible 2024 hours form the final test. Models are not refitted during 2024, although rolling forecasts can use past 2024 demand. This is an offline reconstruction that assumes prior-hour trip counts are available; the public TLC archive is published with delay and is not a live dispatch feed. The inherited feature definitions were revised while the historical archive was accessible, so 2024 is held out from fitting and parameter selection, not guaranteed independent of every feature-design decision.')
+    paragraph(doc,'Training rows are sampled only within each chronological interval with seed 4525: at most 120,000 during tuning and 250,000 for the fitted regressors. HistoricalMean uses the complete eligible training interval. Validation and test sets are not sampled. This compute constraint should be considered when comparing model classes; a small difference is not proof of an intrinsic advantage. The learning-curve experiment later gives every model the same requested sample sizes.')
+    heading(doc,'3.2 Regularization and boosting experiments')
+    paragraph(doc,'Lasso minimizes squared log-target error plus alpha times the absolute coefficient sum. Standardization makes the penalty more comparable across numeric predictors. We test alpha=0.0001, 0.001, 0.01 and 0.1. Large penalties shrink more coefficients, trading variance against bias. The implementation compresses the centered Gram matrix into an equivalent small least-squares problem; an independent numerical check verifies its agreement with direct Lasso.',
+        ('Scikit-learn developers, “Lasso,” objective and alpha parameter, accessed December 4, 2026.','Lasso','https://scikit-learn.org/stable/modules/generated/sklearn.linear_model.Lasso.html'))
+    paragraph(doc,'Boosting adds trees to reduce remaining error. Learning rate shrinks each update; tree count controls the number of updates. Depth limits interactions. Minimum child weight bounds the sum of Hessians in a child and is related to sample count for squared error. Row and column subsampling reduce the data or predictors available to a tree. L1/L2 penalties constrain leaf weights. These parameters interact, so our one-factor-at-a-time sweep is an informative experiment rather than an exhaustive optimum search.',
+        ('XGBoost developers, “XGBoost Parameters,” tree-booster parameters, accessed December 4, 2026.','XGBoost Parameters','https://xgboost.readthedocs.io/en/stable/parameter.html'))
     tuning=pd.concat([pd.read_csv(ROOT/f'results/tuning_{f}.csv') for f in FLEETS])
-    sensitivity=tuning[tuning.model=='XGBoost'].pivot(index='variant',columns='fleet',values='MAE').reset_index()
-    caption(doc,'Table 2. June validation MAE for the one-parameter-at-a-time XGBoost sweep.')
-    table(doc,sensitivity,[2.,1.5,1.5,1.5])
-    lasso=tuning[tuning.model=='Lasso'].pivot(index='variant',columns='fleet',values='MAE').reset_index()
-    caption(doc,'Table 3. June validation MAE as the Lasso penalty changes.')
-    table(doc,lasso,[2.,1.5,1.5,1.5])
-    heading(doc,'3.3 Expanding-window results')
-    cvavg=cv.groupby(['fleet','model'])[['MAE','RMSE','MASE']].mean().reset_index()
-    caption(doc,'Table 4. Mean of five monthly validation-fold metrics. These are fold means, not pooled test results.')
-    table(doc,cvavg,[.7,1.9,1.3,1.3,1.3])
-    cvwinners=cvavg.loc[cvavg.groupby('fleet').MAE.idxmin()]
-    paragraph(doc,'The lowest mean validation MAEs are '+', '.join(f'{r.fleet}: {r.model} ({r.MAE:.3f})' for r in cvwinners.itertuples())+'. The full fold table includes monthly errors and timings for examining seasonal variation.')
-
-    heading(doc,'4. Evaluation & Comparative Experiments',1)
-    paragraph(doc,'Person 4 responsibility: quantify held-out errors, diagnose subgroups, compare cross-fleet information and measure computational cost.')
-    paragraph(doc,'MAE and RMSE are measured in pickups per zone-hour. RMSLE measures log1p error. MASE divides evaluation MAE by the average absolute lag-168 forecast error from the corresponding full training interval, pooled over zones. A MASE below one beats that training-period scale; it does not automatically beat the seasonal forecast under 2024 conditions, which is why SeasonalNaive is evaluated separately.')
-    caption(doc,'Table 5. Full eligible 2024 test results. XGBoost uses cross-fleet predictors; XGBoostOwn excludes them.')
-    table(doc,test[['fleet','model','MAE','RMSE','MASE','RMSLE']],[.65,1.65,1.05,1.05,1.05,1.05])
-    picture(doc,ROOT/'figures/report_accuracy.png','Figure 1. Test MAE relative to the same fleet’s test-period seasonal-naive MAE. Lower is better.')
+    comparisons=tuning[tuning.model=='XGBoost'].pivot(index='variant',columns='fleet',values='RMSLE').reset_index()
+    caption(doc,'Table 2. June validation log-scale RMSE for the XGBoost sensitivity variants.');table(doc,comparisons,[2.,1.5,1.5,1.5],decimals=4)
+    lasso=tuning[tuning.model=='Lasso'].pivot(index='variant',columns='fleet',values='RMSLE').reset_index()
+    caption(doc,'Table 3. June validation log-scale RMSE versus Lasso alpha.');table(doc,lasso,[2.,1.5,1.5,1.5],decimals=4)
+    paragraph(doc,'XGBoost defaults are 140 trees, rate 0.07, depth 6, child weight 5, full row/column samples, L1=0 and L2=1. Variants test 280 trees, rates 0.03/0.14, depths 4/8, child weight 20, row/column fractions 0.7, L1=1 or L2=10. Lowest June log-scale RMSE selects the configuration. The random forest uses 70 trees, depth 16, leaf size 10, 80% feature subsampling and 70% bootstrap samples. Full selected dictionaries are stored in params_<service>.json.')
+    selected=[]
     for fleet in FLEETS:
-        s=test[test.fleet==fleet].set_index('model');best=s.MAE.idxmin();improvement=100*(1-s.loc[best,'MAE']/s.loc['SeasonalNaive','MAE'])
-        paragraph(doc,f'{fleet.upper()}: {best} achieves MAE {s.loc[best,"MAE"]:.3f}, a {improvement:.1f}% reduction relative to the 2024 seasonal-naive benchmark. RMSE is {s.loc[best,"RMSE"]:.3f}.')
-    paragraph(doc,'The gaps between RMSE and MAE indicate concentrated large errors. Fleet-specific scores have different demand scales and should not be compared directly.')
-    heading(doc,'4.1 Borough, hour, demand level and busy periods')
-    borough=groups[(groups.model=='XGBoost')&(groups.dimension=='Borough')].pivot(index='group',columns='fleet',values='MAE').reset_index()
-    caption(doc,'Table 6. XGBoost MAE by borough; every modeled borough is included.')
-    table(doc,borough,[2.,1.5,1.5,1.5])
-    demand=groups[(groups.model=='XGBoost')&(groups.dimension=='demand_level')].pivot(index='group',columns='fleet',values='MAE').reset_index()
-    caption(doc,'Table 7. XGBoost MAE by realized demand band (pickups per zone-hour). Bands are diagnostic, not model inputs.')
-    table(doc,demand,[2.,1.5,1.5,1.5])
-    picture(doc,ROOT/'figures/report_hours.png','Figure 2. Yellow-taxi errors by local hour. Corresponding all-fleet tables are in group_errors.csv.')
-    busytable=busy[busy.model.isin(['SeasonalNaive','HistoricalMean','XGBoost'])][['fleet','model','busy_hours','MAE','RMSE']]
-    caption(doc,'Table 8. Busy-hour performance: 2024 citywide demand above the fleet’s 2023 95th percentile.')
-    table(doc,busytable,[.7,1.9,1.3,1.3,1.3])
-    paragraph(doc,'Busy hours are defined using a threshold estimated from training data, then identified using realized test demand for retrospective evaluation. They are not an early-warning event classifier. Airport demand, special events and supply shocks are not separately labeled, so these diagnostics cannot establish the causes of unusually large errors.')
-    heading(doc,'4.2 Cross-fleet information')
-    crossdisplay=cross[['fleet','combined_minus_own_MAE','ci_low','ci_high']].copy()
-    crossdisplay.columns=['Fleet','Combined − own MAE','95% CI low','95% CI high']
-    table(doc,crossdisplay,[.8,2.5,1.6,1.6],decimals=5)
-    for r in cross.itertuples():
-        wording='improves' if r.combined_minus_own_MAE<0 else 'worsens'
-        evidence=('The interval includes zero, so it does not establish a clear directional improvement.' if r.ci_low<=0<=r.ci_high else 'The interval excludes zero under this conditional daily-block analysis.')
-        paragraph(doc,f'On this test set, adding other-fleet history {wording} {r.fleet} MAE by {abs(r.combined_minus_own_MAE):.5f}; the paired daily-bootstrap interval for combined minus own is [{r.ci_low:.5f}, {r.ci_high:.5f}]. {evidence}')
-    paragraph(doc,'Both variants use the combined model’s selected parameters, isolating information changes under fixed settings rather than comparing separately optimized pipelines.')
+        for name in ['XGBoost','Lasso']:
+            row=tuning[(tuning.fleet==fleet)&(tuning.model==name)].sort_values('RMSLE').iloc[0]
+            selected.append([fleet,name,row.variant,row.RMSLE])
+    table(doc,pd.DataFrame(selected,columns=['Fleet','Model','Selected variant','June log RMSE']),[1.,1.4,2.5,1.6],decimals=4)
+    c=cv.groupby(['fleet','model'])[['RMSLE','MAE','MASE']].mean().reset_index()
+    c.columns=['Fleet','Model','Log RMSE','Count MAE','Log MASE']
+    caption(doc,'Table 4. Mean of five chronological validation folds; full fold results retain the actual interval boundaries.');table(doc,c,[.8,1.6,1.35,1.35,1.4],decimals=4)
+
+    heading(doc,'4. Evaluation and Comparative Experiments',1)
+    paragraph(doc,'Person 4 evaluates frozen predictions, using no test targets to tune models. Log RMSE (RMSLE) is the primary accuracy measure because the requested target is log1p demand. We also report log MAE and original-count MAE/RMSE. Log MASE divides test log MAE by the mean absolute log difference between training targets and their 168-hour seasonal reference. MASE below one is relative to that training scale; compare the held-out SeasonalNaive row directly to judge test-period superiority.')
+    paragraph(doc,'We report three zone scopes: all 263 zones, exclusion of the team’s six low-activity zones (2, 103, 104, 105, 110, 199), and service-specific busy zones averaging at least one pickup/hour in eligible January–June 2023 data. The six-zone list was informed by 2023–2024 counts, so exclusion scores are supplementary retrospective diagnostics; all-zone error remains the tuning criterion. Busy membership is fixed before July 2023. The same all-zone training denominator is retained when displaying scoped MASE.')
+    scope=test[test.model.isin(['HistoricalMean','XGBoost'])][['fleet','model','RMSLE_all','RMSLE_excl_empty','RMSLE_busy']].copy()
+    scope.columns=['Fleet','Model','All zones','Excl. six','Busy zones']
+    caption(doc,'Log-scale RMSE on three reporting scopes.');table(doc,scope,[.8,1.6,1.35,1.35,1.4],decimals=4)
+    for fleet in FLEETS:
+        rows=test[test.fleet==fleet][['model','RMSLE','MAE_log','MASE','MAE','RMSE']].copy()
+        rows.columns=['Model','Log RMSE','Log MAE','Log MASE','Count MAE','Count RMSE']
+        caption(doc,f'Table 5 ({fleet}). All eligible 2024 target hours, {int(test[test.fleet==fleet].test_rows.iloc[0]):,} zone-hours.');table(doc,rows,[1.5,1.,1.,1.,1.,1.],decimals=4)
+    picture(doc,ROOT/'figures/report_accuracy.png','Figure 1. Held-out log-scale RMSE across all eligible 2024 target hours.')
+    heading(doc,'4.1 Group errors and Green structural zeros')
+    paragraph(doc,'Results are split by borough, local hour and observed demand band (0, 1–9, 10–49, 50+ pickups). Demand-band and positive-demand subsets are retrospective diagnostics, not training filters or forecast-time features. Structural zeros from operating restrictions can make all-zone errors appear small; Green therefore also reports the conservative eligible subset and unresolved/excluded categories. These labels do not classify each observed trip as lawful or unlawful.')
+    g=groups[(groups.fleet=='green')&(groups.model=='XGBoost')&groups.dimension.isin(['pickup_eligibility','nonzero_diagnostic'])][['group','rows','RMSLE','MAE']]
+    table(doc,g.rename(columns={'group':'Green diagnostic','rows':'Rows','RMSLE':'Log RMSE','MAE':'Count MAE'}),[3.1,1.2,1.1,1.1],decimals=4)
+    busy=pd.read_csv(ROOT/'results/busy_periods.csv')
+    paragraph(doc,'Unusually busy hours exceed the fixed 95th percentile of eligible citywide training-hour pickups. The threshold is estimated before 2024. Full model/borough/hour/demand-band tables are provided in group_errors.csv, and all busy-period models are in busy_periods.csv.')
+    b=busy[busy.model=='XGBoost'][['fleet','busy_hours','RMSLE','MAE']].copy();b.columns=['Fleet','Busy hours','Log RMSE','Count MAE']
+    table(doc,b,[1.4,1.7,1.7,1.7],decimals=4)
+    picture(doc,ROOT/'figures/report_hours.png','Figure 2. Count MAE by local target hour on the held-out year.')
+    heading(doc,'4.2 Cross-service information')
+    cr=cross[['fleet','combined_minus_own_MAE','ci_low','ci_high']].copy();cr.columns=['Fleet','Mean daily ΔMAE','95% low','95% high']
+    table(doc,cr,[.9,2.6,1.5,1.5],decimals=5)
+    for row in cross.itertuples():
+        direction='reduces' if row.combined_minus_own_MAE<0 else 'increases'
+        uncertainty='includes zero' if row.ci_low<=0<=row.ci_high else 'excludes zero'
+        paragraph(doc,f'For {row.fleet}, adding cross-service history {direction} mean daily count MAE by {abs(row.combined_minus_own_MAE):.5f}. The conditional daily-bootstrap interval {uncertainty}. Days receive equal weight. The interval resamples complete days 1,000 times with fitted models fixed, preserving within-day dependence but not all multi-day or fitting uncertainty.')
     corr=pd.read_csv(ROOT/'results/cross_fleet_residual_correlation.csv',index_col=0)
-    paragraph(doc,f'After removing each zone × hour-of-week mean from 2023 counts, residual correlations are {corr.loc["yellow","green"]:.3f} for yellow/green, {corr.loc["yellow","fhvhv"]:.3f} for yellow/HVFHV and {corr.loc["green","fhvhv"]:.3f} for green/HVFHV. These are descriptive associations, not causal substitution estimates. Shared events can affect several fleets simultaneously.')
-    paragraph(doc,'The confidence interval resamples complete days 1,000 times with fitted models held fixed. It preserves within-day dependence but not all multi-day dependence or parameter-estimation uncertainty. It should be read as conditional evidence, not a universal guarantee of improvement.')
-    paragraph(doc,'Cross-fleet correlation does not by itself guarantee incremental forecasting value. A plausible interpretation is that own-fleet lags and calendar features already absorb much of the shared signal, while the additional predictors introduce estimation noise. This is an interpretation of the ablation, not a causal finding; other tuning choices or richer cross-fleet features could change the result.')
-    heading(doc,'4.3 Compute and sample-size tradeoffs')
+    paragraph(doc,f'After removing zone-by-hour-of-week means on the common eligible 2023 rows, residual correlations are {corr.loc["yellow","fhvhv"]:.3f} for Yellow/HVFHV, {corr.loc["yellow","green"]:.3f} for Yellow/Green and {corr.loc["green","fhvhv"]:.3f} for Green/HVFHV. Shared variation does not establish causal substitution or guarantee incremental prediction value. These experiments do not separately identify the effect of switching from one weather point to six; no previously quoted weather-improvement percentage is treated as a measured result of this run.')
+    events=pd.read_csv(ROOT/'results/special_event_ablation.csv')
+    paragraph(doc,'A separate exploratory experiment adds the three special-event flags with the main model’s frozen parameters and training sample. These events were partly selected after inspecting historical data, so this is a sensitivity comparison, not independent confirmatory evidence. No event result changes the main selected model.')
+    table(doc,events[['fleet','base_RMSLE','events_RMSLE','base_MAE','events_MAE']],[.8,1.4,1.4,1.45,1.45],decimals=4)
+    heading(doc,'4.3 Computation and training-sample size')
     runtime=test[test.model.isin(['LinearRegression','Lasso','RandomForest','XGBoost'])][['fleet','model','train_rows','train_seconds','prediction_seconds','peak_rss_mb']].copy()
     runtime.columns=['Fleet','Model','Fit rows','Fit sec','Test sec','Peak RSS MB']
     table(doc,runtime,[.65,1.5,1.1,1.05,1.05,1.15],decimals=2)
-    picture(doc,ROOT/'figures/report_learning.png','Figure 3. Yellow-taxi learning curves with fixed November validation. All five models and all fleets are tabulated in learning_curves.csv.')
-    curves=learning[learning.model=='XGBoost'][['fleet','requested_rows','MAE','train_seconds','prediction_seconds','peak_rss_mb']].copy()
-    curves.columns=['Fleet','Fit rows','MAE','Fit sec','Predict sec','Peak RSS MB']
-    table(doc,curves,[.7,1.15,1.1,1.1,1.2,1.25],decimals=3)
-    paragraph(doc,'The learning-curve experiment varies only the sample size inside a fixed January–October training interval, evaluating every eligible November row. Thus it measures computational scaling with representative historical samples, not the effect of adding more calendar months. For fitted regressors, RSS is sampled every 20 ms and includes loaded data plus native model memory. HistoricalMean reports a post-fit RSS snapshot; its incremental memory is not instrumented. Allocator caching and shared machine load affect timing and RSS; these are observed run measurements, not controlled hardware benchmarks. Full records include prediction times and memory measurements across fleets and sample sizes.')
+    picture(doc,ROOT/'figures/report_learning.png','Figure 3. Accuracy and fit time at 25,000, 75,000 and 250,000 training rows, with fixed November validation.')
+    paragraph(doc,'Learning curves keep the November interval, seven-day training gap and selected parameters fixed while varying sampled training rows. CSV outputs include prediction time and memory. RSS includes loaded data and native allocations: regressors are sampled every 20 ms, while HistoricalMean reports a post-fit snapshot. Up to three independent jobs and three model threads per job run concurrently. These measurements are not isolated-machine benchmarks or separately retuned models at each sample size.')
 
     heading(doc,'5. Vehicle Repositioning Optimization',1)
-    paragraph(doc,'Person 5 responsibility: convert forecasts into constrained vehicle allocations and evaluate realized operational outcomes.')
-    heading(doc,'5.1 Decision model and assumptions')
-    paragraph(doc,'Let x(i,z) be vehicles assigned from origin i to zone z, s(i) available vehicles, d(z) predicted demand, and u(z) unmet predicted demand. We solve the supplied transportation formulation:')
-    p=paragraph(doc,'minimize  Σ(i,z) c(i,z) x(i,z) + ρ Σ(z) u(z)');p.alignment=1
-    p=paragraph(doc,'subject to  Σ(z) x(i,z) ≤ s(i);  Σ(i) x(i,z) + u(z) ≥ d(z);  x, u ≥ 0.');p.alignment=1
-    paragraph(doc,'We additionally fix x(i,z) = 0 for moves outside the allowed relocation network. This is an explicit operational restriction on the supplied formulation; the Oracle uses the same restriction.')
-    paragraph(doc,'The sparse LP is solved with SciPy’s HiGHS interface. Forecast demand is rounded upward to whole vehicles; supplies are integer. The transportation structure admits integral optima, and every solution is checked for integrality and supply/demand feasibility. Cars not assigned by the LP stay at their origin and can serve realized local demand.',
-        ('SciPy developers, “scipy.optimize.linprog,” HiGHS linear-programming interface, documentation accessed December 3, 2026.',
-         'scipy.optimize.linprog','https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linprog.html'))
-    assumptions=[['Service horizon','One hour; at most one pickup served per available vehicle'],
-      ['Allowed moves','Stay, or up to 11 nearest other centroids within 8 km; all 262 zones retained'],
-      ['Movement cost','Illustrative $2 per straight-line km; no cost for staying'],
-      ['Base penalty','Illustrative $20 per unmet actual/predicted pickup'],
-      ['Total supply','80% of training-only historical predicted total; 60% and 100% sensitivity'],
-      ['Supply locations','70% previous-hour dropoff shares + 30% historical-demand shares; +1 smoothing'],
-      ['Test hours','02:00, 08:00, 14:00, 20:00 on each month’s 15th in 2024: 48 hours'],
-      ['Comparison','Identical supply and costs for every forecast policy within an hour/scenario']]
-    table(doc,pd.DataFrame(assumptions,columns=['Component','Specification']),[1.35,5.15])
-    paragraph(doc,'The public trips do not reveal idle-vehicle inventory. Supply is therefore an explicit scenario input, not an estimate validated against actual availability. The cost coefficients are also scenario assumptions. Straight-line proximity ignores bridges, traffic and road access. The simulation does not enforce green-taxi pickup licensing restrictions, model vehicle compatibility, optimize dispatch arrival times, account for multiple trips per hour, or represent passenger response. Results must not be presented as measured operating savings.')
-    heading(doc,'5.2 Realized outcomes and forecast accuracy')
-    paragraph(doc,'After solving with forecast demand, we score the fixed allocation against actual 2024 pickups: realized cost = movement cost + ρ × actual unmet pickups. NoReposition keeps the same available fleet in place. Oracle solves the identical network with actual demand; it is a perfect-information lower bound, not an implementable forecast. Regret is realized cost minus Oracle cost.')
-    base=dispatch[dispatch.scenario=='base'][['fleet','model','forecast_MAE','realized_cost','unmet','service_rate','regret']].copy()
-    base['service_rate']=100*base.service_rate;base.columns=['Fleet','Policy','MAE','Cost $/h','Unmet/h','Served %','Regret $/h']
-    caption(doc,'Table 9. Mean of 48 prespecified hourly scenarios under base supply and penalty assumptions.')
-    table(doc,base,[.6,1.35,.75,.95,.95,.95,.95],decimals=2)
-    picture(doc,ROOT/'figures/report_dispatch.png','Figure 4. Mean realized scenario cost relative to no repositioning. Oracle is a retrospective lower bound.')
+    paragraph(doc,'Person 5 translates forecasts into allocations and evaluates realized outcomes. Available supply is a scenario input because public trip data do not reveal idle vehicles. Let x(i,z) be cars assigned from origin i to destination z, s(i) supply, d(z) forecast pickups, and u(z) unmet forecast demand. We solve:')
+    paragraph(doc,'minimize Σ c(i,z)x(i,z) + ρΣu(z)').alignment=1
+    paragraph(doc,'subject to Σz x(i,z) ≤ s(i); Σi x(i,z) + u(z) ≥ d(z); x,u ≥ 0.').alignment=1
+    paragraph(doc,'Only up to 12 nearest centroids, including the origin, within 8 km are connected. Movement costs $2 per straight-line km and the base unmet-demand penalty is $20. Demand is rounded upward to cars; integer supply is allocated by largest remainders. HiGHS solves the transportation LP, with solution integrality and feasibility checked. Unassigned cars remain at their origin.',
+        ('SciPy developers, “scipy.optimize.linprog,” HiGHS interface, accessed December 4, 2026.','scipy.optimize.linprog','https://docs.scipy.org/doc/scipy/reference/generated/scipy.optimize.linprog.html'))
+    paragraph(doc,f'Green destinations and actual service scoring are restricted to the same {n_allowed}-zone conservative subset from Section 1 after the six-zone scenario exclusion. Demand outside the subset is excluded from this operational experiment, although it remains in forecasting evaluation. Unassigned cars in excluded or unresolved zones cannot serve local demand. This tests mixed observed Green demand in an unambiguous geographic subset, not separate complete street-hail and dispatch systems. Dropping off or traversing an area is not interpreted as permission to pick up there.')
+    heading(doc,'5.1 Matched operational scenarios')
+    settings=[['Base supply','80% of training-only historical predicted demand in the experiment’s service area'],
+        ['Supply locations','70% past dropoff + 30% historical-demand shares, +1 smoothing, renormalized over allowed supply zones'],
+        ['Service capacity','At most one pickup per available vehicle in the one-hour scenario'],
+        ['Evaluation hours','Each month’s 15th at 02:00, 08:00, 14:00 and 20:00 during 2024: 48 fixed hours'],
+        ['Sensitivity','Supply ratios 60% and 100%; unmet-demand penalty reduced from $20 to $5'],
+        ['Comparators','NoReposition, seasonal baseline, five required models, own-only XGBoost and Oracle']]
+    table(doc,pd.DataFrame(settings,columns=['Component','Assumption']),[1.25,5.25])
+    paragraph(doc,'The six team-designated low-activity zones have zero supply and demand and no incoming dispatch arcs. This is a scenario scope assumption, not a legal conclusion inferred from low counts. Every policy sees the same supply and costs within an hour/scenario. Realized cost equals movement cost plus the penalty for actual unmet pickups. Oracle uses actual demand in the same network as a perfect-information lower bound; it is not deployable. Regret is the gap to that bound. All tested allocations are checked against it. These are illustrative scenario dollars, not observed business savings; straight-line distance ignores bridges, road access and arrival times.')
+    base=dispatch[dispatch.scenario=='base']
     for fleet in FLEETS:
-        s=dispatch[(dispatch.fleet==fleet)&(dispatch.scenario=='base')].set_index('model')
-        policies=s.drop(index=['Oracle','NoReposition'])
-        best=policies.realized_cost.idxmin();accuracy=policies.forecast_MAE.idxmin()
-        reduction=100*(1-s.loc[best,'realized_cost']/s.loc['NoReposition','realized_cost'])
-        rankcorr=policies.forecast_MAE.corr(policies.realized_cost,method='spearman')
-        paragraph(doc,f'{fleet.upper()}: {best} has the lowest realized cost among forecasting policies, ${s.loc[best,"realized_cost"]:,.2f} per simulated hour, {reduction:.1f}% below keeping cars in place. On these same 48 hours, the lowest forecast MAE belongs to {accuracy}. '+('The best-model rankings agree.' if best==accuracy else 'The best-model rankings differ, illustrating that point-forecast accuracy alone does not determine operational value.')+f' Across the seven forecasting policies, the descriptive Spearman correlation between matched-hour MAE and realized cost is {rankcorr:.3f}.')
-    paragraph(doc,'Table 9 measures forecast errors and costs on identical hours, whereas the earlier prediction table covers all eligible 2024 hours. The rank correlations are descriptive comparisons among seven fitted policies, not causal estimates or significance tests. Broader operational sampling would strengthen the result. The one-sided shortage penalty and ceil-to-vehicle rule differ from the symmetric log-scale training objective; upward rounding can be especially consequential for sparse green-taxi demand.')
-    heading(doc,'5.3 Sensitivity, example plan and limitations')
-    sensitive=dispatch[dispatch.model=='XGBoost'][['fleet','scenario','realized_cost','service_rate','move_cost','unmet']].copy()
-    sensitive['service_rate']=100*sensitive.service_rate
-    sensitive.columns=['Fleet','Scenario','Cost $/h','Served %','Move $/h','Unmet/h']
-    table(doc,sensitive,[.65,1.45,1.1,1.1,1.1,1.1],decimals=2)
-    paragraph(doc,'The low- and high-supply scenarios isolate fleet-size sensitivity. The low-penalty scenario changes the tradeoff between travel and shortage; absolute dollar objectives across different penalties are not directly comparable measures of quality. Service rate and movement cost should be inspected alongside the objective. A sample yellow-taxi plan for January 15, 2024 at 08:00 is provided as origin, destination, vehicle count and unit cost in results/example_dispatch_flows.csv.')
-    flows=pd.read_csv(ROOT/'results/example_dispatch_flows.csv');flows=flows[flows.origin!=flows.destination].sort_values('vehicles',ascending=False).head(8)
-    caption(doc,'Table 10. Largest inter-zone movements in the example XGBoost plan; zone IDs map to zones.csv.')
-    table(doc,flows.rename(columns={'origin':'Origin','destination':'Destination','vehicles':'Vehicles','cost_per_vehicle':'$/vehicle'}),[1.5,1.5,1.5,2.],decimals=2)
-    paragraph(doc,'Deployment would require observed idle supply, road travel costs, fleet operating restrictions and verified data-availability timestamps. Future work should also model demand uncertainty and align training losses with dispatch costs.')
+        d=base[base.fleet==fleet][['model','forecast_MAE','realized_cost','service_rate','regret']].copy()
+        d.service_rate*=100;d.columns=['Policy','Matched MAE','Cost $/hour','Served %','Regret $/hour']
+        caption(doc,f'Table 6 ({fleet}). Mean across the same 48 base-scenario hours.');table(doc,d,[1.5,1.1,1.3,1.,1.6],decimals=2)
+        policies=base[(base.fleet==fleet)&~base.model.isin(['Oracle','NoReposition'])]
+        cost_best=policies.loc[policies.realized_cost.idxmin()];accuracy_best=policies.loc[policies.forecast_MAE.idxmin()]
+        paragraph(doc,f'{fleet.upper()}: lowest matched-hour forecast MAE belongs to {accuracy_best.model}, while lowest realized cost among forecasting policies belongs to {cost_best.model} (${cost_best.realized_cost:,.2f}/hour). '+('The rankings agree at the top.' if accuracy_best.model==cost_best.model else 'The rankings differ at the top, illustrating that symmetric point error and asymmetric shortage cost can prefer different forecasts.'))
+    picture(doc,ROOT/'figures/report_dispatch.png','Figure 4. Cost as a percentage of no repositioning; Green covers the conservative subset.')
+    heading(doc,'5.2 Sensitivity and interpretation')
+    d=dispatch[dispatch.model=='XGBoost'][['fleet','scenario','realized_cost','service_rate','move_cost']].copy();d.service_rate*=100
+    d.columns=['Fleet','Scenario','Cost $/hour','Served %','Move $/hour'];table(doc,d,[.65,1.5,1.5,1.25,1.6],decimals=2)
+    paragraph(doc,'Lower shortage penalties change the objective itself; costs across different penalties are not directly comparable quality scores. Service rates and movement expenditure show the underlying tradeoff. Upward demand rounding matters especially for sparse Green counts. The sample plan in example_dispatch_flows.csv records origin, destination, assigned cars and unit cost for Yellow on January 15 at 08:00.')
+    paragraph(doc,'The study establishes a reproducible forecasting and optimization comparison under explicit assumptions. Deployment needs verified data publication times, real idle supply, road travel times, a complete pickup-eligibility map, separate service-type demand and demand uncertainty. The current retrospective weather archive, manual outage mask, DST approximations and conservative Green subset should remain visible when interpreting results.')
     out=ROOT/'NYC_Taxi_Report.docx';doc.save(out)
-    # Add real linked Word footnotes with the document skill’s validated helper.
     for marker,text,title,url in NOTES:
         temporary=out.with_name('report_with_note.tmp.docx')
         subprocess.run([sys.executable,str(ROOT/'src/insert_note.py'),str(out),'--kind','footnote',
-                        '--marker',marker,'--text',text,'--link-text',title,'--link-url',url,'--out',str(temporary)],check=True)
+            '--marker',marker,'--text',text,'--link-text',title,'--link-url',url,'--out',str(temporary)],check=True)
         temporary.replace(out)
     print('Report created',out)
-
 if __name__=='__main__':main()

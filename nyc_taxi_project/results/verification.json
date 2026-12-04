@@ -1,23 +1,24 @@
 {
-  "passed": [
-    "Gram-design Lasso matches direct Lasso on a collinear fixture",
-    "monthly timestamp filtering",
-    "completion-time dropoffs",
-    "invalid-duration pickup retention",
-    "month-boundary dropoffs",
-    "LP transfer",
-    "LP penalty tradeoff",
-    "idle vehicle retention",
-    "72 complete monthly sources",
-    "yellow: exact past lags, 262-zone coverage, full eligible 2024 test, finite predictions",
-    "green: exact past lags, 262-zone coverage, full eligible 2024 test, finite predictions",
-    "fhvhv: exact past lags, 262-zone coverage, full eligible 2024 test, finite predictions",
-    "75 chronological CV fits",
-    "45 learning-curve fits",
-    "5184 matched dispatch outcomes",
+  "checked_utc": "2026-12-04T22:52:04.918621+00:00",
+  "passed": true,
+  "cv_rows": 75,
+  "final_metric_rows": 21,
+  "learning_curve_rows": 45,
+  "dispatch_scenarios": 5184,
+  "notebook_code_cells": 20,
+  "report_sections": 5,
+  "checks": [
+    "finished-trip causality",
+    "own-speed excludes other services",
+    "holiday counts and default exclusion of events",
+    "gap seasonal repair and target masks",
+    "DST masks",
+    "previous-hour weather",
+    "Lasso objective equivalence",
+    "log/count metric scales",
+    "Green destination and realized service masks",
     "Oracle lower bound",
-    "identical supply across policies",
-    "valid five-part notebook without error outputs",
-    "five report sections with resolved citation markers"
+    "chronological folds",
+    "executed notebook and native report structure"
   ]
 }

@@ -10,13 +10,14 @@ import matplotlib.pyplot as plt
 from part1_data import ROOT,FLEETS
 from part3_models import MODEL_NAMES
 
-def transport_network(distance,max_km=8.,nearest=12):
+def transport_network(distance,max_km=8.,nearest=12,eligible=None):
     n=len(distance); origins=[]; destinations=[]; costs=[]
+    eligible=np.ones(n,dtype=bool) if eligible is None else np.asarray(eligible,dtype=bool)
     for i in range(n):
         for z in np.argsort(distance[i])[:nearest]:
-            if distance[i,z]<=max_km:
+            if distance[i,z]<=max_km and eligible[z]:
                 origins.append(i);destinations.append(z);costs.append(2.*distance[i,z])
-    origins=np.array(origins);destinations=np.array(destinations);costs=np.array(costs)
+    origins=np.array(origins,dtype=int);destinations=np.array(destinations,dtype=int);costs=np.array(costs)
     m=len(costs)
     # Supply: sum_z x_iz <= s_i. Demand: -sum_i x_iz - u_z <= -d_z.
     rows=np.r_[origins,n+destinations,n+np.arange(n)]
@@ -59,30 +60,37 @@ def run_optimization():
     done={(r['fleet'],r['scenario'],str(r['time']),r['model']) for r in records}
     example_written=(ROOT/'results/example_dispatch_flows.csv').exists()
     for fleet in FLEETS:
+        allowed=~np.isin(zones,[2,103,104,105,110,199])
+        if fleet=='green':
+            eligibility=pd.read_csv(ROOT/'results/green_eligibility.csv').set_index('zone_id')
+            allowed=eligibility.loc[zones,'green_dispatch_subset'].to_numpy(dtype=bool)
+        network=transport_network(spatial['distance'],eligible=allowed)
         pred=pd.read_parquet(ROOT/f'results/predictions_{fleet}.parquet')
         pred=pred[pred.time.isin(hours)]
         for scenario,ratio,rho in scenarios:
             for timestamp in hours:
                 sub=pred[pred.time==timestamp].set_index('zone').reindex(zones)
                 assert sub.pickups.notna().all()
-                hist=sub.HistoricalMean.to_numpy()
+                hist=sub.HistoricalMean.to_numpy()*allowed
                 supply_total=max(1,int(round(ratio*hist.sum())))
                 drops=sub.dropoffs_lag1.to_numpy()+1.
                 weights=.7*drops/drops.sum()+.3*(hist+1)/(hist+1).sum()
+                weights=weights*allowed
                 supply=allocate_supply(supply_total,weights)
-                actual=sub.pickups.to_numpy()
+                actual=sub.pickups.to_numpy()*allowed
                 for name in ['NoReposition','SeasonalNaive']+MODEL_NAMES+['XGBoostOwn','Oracle']:
                     key=(fleet,scenario,str(timestamp),name)
                     if key in done: continue
                     if name=='NoReposition':
-                        plan=dict(available=supply,move_cost=0.,planned_unmet=np.nan,moved=0,predicted_objective=np.nan)
+                        plan=dict(available=supply*allowed,move_cost=0.,planned_unmet=np.nan,moved=0,predicted_objective=np.nan)
                     else:
-                        d=actual if name=='Oracle' else sub[name].to_numpy()
+                        d=actual if name=='Oracle' else sub[name].to_numpy()*allowed
                         plan=solve_dispatch(d,supply,network,rho)
+                        plan['available']=plan['available']*allowed
                     unmet=float(np.maximum(0,actual-plan['available']).sum())
                     record=dict(fleet=fleet,scenario=scenario,time=str(timestamp),model=name,rho=rho,
                         supply=supply_total,actual_demand=int(actual.sum()),unmet=unmet,
-                        forecast_MAE=(np.nan if name=='NoReposition' else float(np.mean(np.abs(actual-(actual if name=='Oracle' else sub[name].to_numpy()))))),
+                        forecast_MAE=(np.nan if name=='NoReposition' else float(np.mean(np.abs(actual[allowed]-(actual if name=='Oracle' else sub[name].to_numpy())[allowed])))),
                         service_rate=1-unmet/max(1,actual.sum()),move_cost=plan['move_cost'],moved=plan['moved'],
                         realized_cost=plan['move_cost']+rho*unmet,planned_unmet=plan['planned_unmet'])
                     records.append(record)

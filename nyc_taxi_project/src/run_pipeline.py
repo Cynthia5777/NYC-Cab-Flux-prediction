@@ -1,43 +1,70 @@
-"""Run each stage with checkpoints. Use --watch to aggregate while downloads finish."""
-import time,json,argparse
+"""Run/restart independent service jobs, then assemble the unified study."""
+import argparse,subprocess,sys,json,hashlib,fcntl
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 import pandas as pd
-from part1_data import ROOT,aggregate_month,prepare_data
+from part1_data import ROOT,FLEETS
 
-def watch_downloads():
-    lookup=pd.read_csv(ROOT/'data/external/taxi_zone_lookup.csv')
-    zones=sorted(lookup[lookup.Borough.isin(['Manhattan','Brooklyn','Queens','Bronx','Staten Island'])].LocationID.tolist())
-    cache=ROOT/'data/processed/monthly';cache.mkdir(exist_ok=True)
-    while True:
-        files=sorted((ROOT/'data/raw').glob('*.parquet'))
-        for path in files:
-            stem=path.stem
-            p=cache/f'{stem}_pu.parquet';d=cache/f'{stem}_do.parquet';a=cache/f'{stem}.json'
-            if p.exists() and d.exists() and a.exists():continue
-            pu,do,audit=aggregate_month(path,zones)
-            pu.to_parquet(p,index=False);do.to_parquet(d,index=False)
-            a.write_text(json.dumps(audit,default=int))
-            print('Aggregated',stem,flush=True)
-        if len(files)==72:break
-        time.sleep(10)
+def check_fingerprint():
+    """Refuse to mix checkpoint results from different code or canonical inputs."""
+    repo=ROOT.parent
+    sources=list((repo/'nyc_flux').glob('*.py'))+list((ROOT/'src').glob('part*.py'))
+    inputs=[p for p in (repo/'data/processed').iterdir() if p.is_file()]
+    fingerprint={p.relative_to(repo).as_posix():hashlib.sha256(p.read_bytes()).hexdigest() for p in sources+inputs}
+    path=ROOT/'results/experiment_fingerprint.json'
+    if path.exists() and json.loads(path.read_text()) != fingerprint:
+        raise RuntimeError('Inputs/code changed: archive the old results directory and rerun --stage all; stale checkpoints cannot be reused.')
+    path.parent.mkdir(parents=True,exist_ok=True)
+    path.write_text(json.dumps(fingerprint,indent=2))
+
+def parallel_stage(stage,jobs):
+    def run(fleet):
+        path=ROOT/f'tmp/{stage}_{fleet}.log'
+        with path.open('w') as log:
+            subprocess.run([sys.executable,'-u',__file__,'--stage',stage,'--worker',fleet],
+                           stdout=log,stderr=subprocess.STDOUT,check=True)
+        print('Completed',stage,fleet,flush=True)
+    with ThreadPoolExecutor(max_workers=jobs) as executor:
+        list(executor.map(run,FLEETS))
+    if stage=='models':
+        for src,dst in [('cv','cross_validation'),('test','test_metrics')]:
+            pd.concat([pd.read_csv(ROOT/f'results/{src}_{f}.csv') for f in FLEETS]).to_csv(ROOT/f'results/{dst}.csv',index=False)
+    else:
+        from part4_evaluation import plot_learning_curves
+        table=pd.concat([pd.read_csv(ROOT/f'results/learning_{f}.csv') for f in FLEETS])
+        table.to_csv(ROOT/'results/learning_curves.csv',index=False);plot_learning_curves(table)
 
 def main():
-    parser=argparse.ArgumentParser();parser.add_argument('--watch',action='store_true');parser.add_argument('--stage',default='all')
-    args=parser.parse_args()
-    if args.watch:watch_downloads()
-    if args.stage in ['all','data']:prepare_data()
-    if args.stage in ['all','features']:
+    p=argparse.ArgumentParser();p.add_argument('--stage',default='all',choices=['all','data','features','models','evaluation','learning','optimization','resume'])
+    p.add_argument('--jobs',type=int,default=2,choices=[1,2,3]);p.add_argument('--worker',choices=FLEETS)
+    args=p.parse_args();stage=args.stage
+    if args.worker:
+        # Separate processes may resume the same service; never duplicate a fit.
+        with (ROOT/f'tmp/{stage}_{args.worker}.lock').open('a') as lock:
+            fcntl.flock(lock,fcntl.LOCK_EX)
+            if stage=='models':
+                from part3_models import train_all
+                train_all([args.worker],aggregate=False)
+            elif stage=='learning':
+                from part4_evaluation import learning_curves
+                learning_curves([args.worker],aggregate=False)
+            else:raise ValueError('Worker requires models or learning stage')
+        return
+    if stage in ['all','data']:
+        from part1_data import prepare_data
+        prepare_data()
+    if stage in ['all','features']:
         from part2_features import build_features
         build_features()
-    if args.stage in ['all','resume','models']:
-        from part3_models import train_all
-        train_all()
-    if args.stage in ['all','resume','evaluation']:
-        from part4_evaluation import evaluate_all,learning_curves
-        evaluate_all();learning_curves()
-    if args.stage in ['all','resume','optimization']:
+    if stage in ['all','resume','models']:
+        check_fingerprint()
+        parallel_stage('models',args.jobs)
+    if stage in ['all','resume','evaluation']:
+        from part4_evaluation import evaluate_all,special_event_ablation
+        evaluate_all();special_event_ablation()
+    if stage in ['all','resume','evaluation','learning']:parallel_stage('learning',args.jobs)
+    if stage in ['all','resume','optimization']:
         from part5_optimization import run_optimization
         run_optimization()
     print('PIPELINE COMPLETE',flush=True)
-
 if __name__=='__main__':main()

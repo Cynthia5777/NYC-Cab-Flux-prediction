@@ -22,7 +22,7 @@ from part1_data import ROOT, FLEETS
 SEED=4525
 TRAIN_CAP=250_000
 TUNE_CAP=120_000
-CAT=['zone','borough','hour','dow','month','holiday']
+CAT=['zone','borough','hour','dow','month','weather_type','green_pickup_eligibility','green_dispatch_eligibility']
 BASE_XGB=dict(n_estimators=140,learning_rate=.07,max_depth=6,min_child_weight=5,
               subsample=1.,colsample_bytree=1.,reg_alpha=0.,reg_lambda=1.)
 VARIANTS={'base':{},'trees_280':{'n_estimators':280},'lr_003':{'learning_rate':.03},
@@ -78,29 +78,26 @@ def sample_training(frame,cap=TRAIN_CAP):
     # Sampling occurs ONLY inside a chronological training interval, never across folds.
     return frame if len(frame)<=cap else frame.sample(n=cap,random_state=SEED).sort_index()
 
-def linear_values(x):
-    # Numeric predictors have different scales. Signed log compresses count skew
-    # without discarding negative trends or below-zero temperatures.
-    return np.sign(x)*np.log1p(np.abs(x))
-
 def make_model(name,columns,params=None):
     params=params or {}
     if name in ['LinearRegression','Lasso']:
         numeric=[c for c in columns if c not in CAT]
-        lookup=pd.read_csv(ROOT/'data/external/taxi_zone_lookup.csv')
-        zone_domain=sorted(lookup[lookup.Borough.isin(['Manhattan','Brooklyn','Queens','Bronx','Staten Island'])].LocationID.tolist())
-        categories=[zone_domain,list(range(5)),list(range(24)),list(range(7)),list(range(1,13)),list(range(2))]
+        cats=[c for c in CAT if c in columns]
         transform=ColumnTransformer([
-            ('category',OneHotEncoder(categories=categories,handle_unknown='ignore',drop='first',dtype=np.float32),CAT),
+            ('category',OneHotEncoder(handle_unknown='ignore',drop='first',dtype=np.float32),cats),
             ('numeric',Pipeline([('impute',SimpleImputer(strategy='median',add_indicator=True)),
-                                  ('log',FunctionTransformer(linear_values)),
                                   ('scale',StandardScaler())]),numeric)],sparse_threshold=1.)
         estimator=LinearRegression(tol=1e-5) if name=='LinearRegression' else GramLasso(alpha=params.get('alpha',.001))
         return Pipeline([('features',transform),('model',estimator)])
     if name=='RandomForest':
-        return Pipeline([('impute',SimpleImputer(strategy='median',add_indicator=True)),
-                         ('model',RandomForestRegressor(n_estimators=70,max_depth=16,min_samples_leaf=10,
-                              max_features=.8,max_samples=.7,n_jobs=3,random_state=SEED))])
+        cats=[c for c in CAT if c in columns]
+        numeric=[c for c in columns if c not in cats]
+        transform=ColumnTransformer([
+            ('category',OneHotEncoder(handle_unknown='ignore',dtype=np.float32),cats),
+            ('numeric',SimpleImputer(strategy='median',add_indicator=True),numeric)],sparse_threshold=1.)
+        return Pipeline([('features',transform),('model',RandomForestRegressor(
+            n_estimators=70,max_depth=16,min_samples_leaf=10,max_features=.8,
+            max_samples=.7,n_jobs=3,random_state=SEED))])
     if name=='XGBoost':
         return XGBRegressor(**(BASE_XGB|params),objective='reg:squarederror',tree_method='hist',
                             enable_categorical=True,max_bin=128,n_jobs=3,random_state=SEED)
@@ -110,16 +107,17 @@ def model_input(frame,columns,name):
     x=frame[columns].copy()
     if name=='XGBoost':
         # Categories are domain definitions, not estimates from test outcomes.
-        domains={'zone':range(1,266),'borough':range(5),'hour':range(24),
-                 'dow':range(7),'month':range(1,13),'holiday':range(2)}
-        for c in CAT: x[c]=pd.Categorical(x[c],categories=domains[c])
+        domains={'zone':range(1,266),'borough':range(6),'hour':range(24),
+                 'dow':range(7),'month':range(1,13),'weather_type':range(5),'green_pickup_eligibility':[-1,0,1],'green_dispatch_eligibility':[-1,0,1]}
+        for c in CAT:
+            if c in columns: x[c]=pd.Categorical(x[c],categories=domains[c])
     return x
 
 def fit_model(name,train,columns,params=None,cap=TRAIN_CAP):
     if name=='HistoricalMean':
-        # Arithmetic mean in count space is the mandated historical-mean baseline.
-        model=(train.groupby(['zone','dow','hour']).pickups.mean(),
-               train.groupby('zone').pickups.mean(),float(train.pickups.mean()))
+        # Match nyc_flux.baselines: mean of log1p targets, then invert for count scoring.
+        model=(train.groupby(['zone','dow','hour']).target_log.mean(),
+               train.groupby('zone').target_log.mean(),float(train.target_log.mean()))
         return model,{'train_seconds':0.,'train_rows':len(train),'peak_rss_mb':psutil.Process().memory_info().rss/1e6,'fit_rss_increase_mb':0.}
     subset=sample_training(train,cap); x=model_input(subset,columns,name)
     model=make_model(name,columns,params); start=time.perf_counter()
@@ -137,7 +135,7 @@ def predict_model(model,name,frame,columns):
         mean,zone_mean,fallback=model
         idx=pd.MultiIndex.from_frame(frame[['zone','dow','hour']])
         p=mean.reindex(idx).to_numpy(); fallback_zone=frame.zone.map(zone_mean).fillna(fallback).to_numpy()
-        return np.where(np.isnan(p),fallback_zone,p).astype('float32')
+        return np.expm1(np.where(np.isnan(p),fallback_zone,p)).astype('float32')
     result=[]
     for start in range(0,len(frame),100_000):
         x=model_input(frame.iloc[start:start+100_000],columns,name)
@@ -146,16 +144,24 @@ def predict_model(model,name,frame,columns):
     return np.concatenate(result)
 
 def mase_scale(train):
-    return float(np.mean(np.abs(train.pickups.to_numpy()-train.lag_168.to_numpy())))
+    return float(np.mean(np.abs(np.log1p(train.pickups.to_numpy())-train.lag_168.to_numpy())))
 
 def metrics(y,p,scale):
     mae=float(mean_absolute_error(y,p))
     return {'MAE':mae,'RMSE':float(np.sqrt(mean_squared_error(y,p))),
-            'MASE':mae/scale if scale>0 else np.nan,
+            'MAE_log':float(mean_absolute_error(np.log1p(y),np.log1p(p))),
+            'MASE':float(mean_absolute_error(np.log1p(y),np.log1p(p)))/scale if scale>0 else np.nan,
             'RMSLE':float(np.sqrt(mean_squared_error(np.log1p(y),np.log1p(p))))}
 
+def scoped_metrics(frame,pred,scale,busy):
+    masks={'all':np.ones(len(frame),dtype=bool),
+           'excl_empty':~frame.zone.isin([2,103,104,105,110,199]).to_numpy(),
+           'busy':frame.zone.isin(busy).to_numpy()}
+    return {f'{key}_{scope}':value for scope,mask in masks.items()
+            for key,value in metrics(frame.pickups.to_numpy()[mask],np.asarray(pred)[mask],scale).items()}
+
 def tune_models(frame,columns,fleet):
-    train=frame[frame.time<'2023-06-01']; valid=frame[(frame.time>='2023-06-01')&(frame.time<'2023-07-01')]
+    train=frame[frame.time<pd.Timestamp('2023-06-01')-pd.Timedelta(hours=168)]; valid=frame[(frame.time>='2023-06-01')&(frame.time<'2023-07-01')]
     scale=mase_scale(train); records=[]
     for label,override in VARIANTS.items():
         model,info=fit_model('XGBoost',train,columns,override,TUNE_CAP)
@@ -173,14 +179,14 @@ def tune_models(frame,columns,fleet):
         del model; gc.collect()
     table=pd.DataFrame(records)
     table.to_csv(ROOT/f'results/tuning_{fleet}.csv',index=False)
-    chosen={name:json.loads(table[table.model==name].sort_values('MAE').iloc[0].parameters) for name in ['XGBoost','Lasso']}
+    chosen={name:json.loads(table[table.model==name].sort_values('RMSLE').iloc[0].parameters) for name in ['XGBoost','Lasso']}
     return chosen
 
-def train_all():
+def train_all(fleets=None, aggregate=True):
     catalogs=json.loads((ROOT/'data/processed/feature_catalog.json').read_text())
     all_cv=[]; all_final=[]; selected={}
     model_dir=ROOT/'results/models'; model_dir.mkdir(exist_ok=True)
-    for fleet in FLEETS:
+    for fleet in (FLEETS if fleets is None else fleets):
         final_path=ROOT/f'results/test_{fleet}.csv'
         cv_path=ROOT/f'results/cv_{fleet}.csv'
         prediction_path=ROOT/f'results/predictions_{fleet}.parquet'
@@ -192,6 +198,8 @@ def train_all():
                 continue
         frame=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet')
         frame=frame[frame.eligible].reset_index(drop=True)
+        reference=frame[frame.time<'2023-07-01'].groupby('zone').pickups.mean()
+        busy=reference.index[reference>=1].to_numpy()
         columns=catalogs[fleet]['combined']
         choice_file=ROOT/f'results/params_{fleet}.json'
         if choice_file.exists(): chosen=json.loads(choice_file.read_text())
@@ -204,25 +212,26 @@ def train_all():
         done={(int(r['fold']),r['model']) for r in records}
         for month in range(7,12):
             date=pd.Timestamp(2023,month,1); end=date+pd.offsets.MonthBegin(1)
-            train=frame[frame.time<date]; valid=frame[(frame.time>=date)&(frame.time<end)]
+            train=frame[frame.time<date-pd.Timedelta(hours=168)]; valid=frame[(frame.time>=date)&(frame.time<end)]
             scale=mase_scale(train)
             for name in MODEL_NAMES:
                 if (month-6,name) in done: continue
                 start=time.perf_counter(); model,info=fit_model(name,train,columns,chosen.get(name))
                 if name=='HistoricalMean': info['train_seconds']=time.perf_counter()-start
                 tic=time.perf_counter(); p=predict_model(model,name,valid,columns)
-                records.append(dict(fleet=fleet,fold=month-6,model=name,train_end=str(date-pd.Timedelta(hours=1)),
+                records.append(dict(fleet=fleet,fold=month-6,model=name,train_end=str(date-pd.Timedelta(hours=169)),
                     validation_start=str(date),validation_rows=len(valid),prediction_seconds=time.perf_counter()-tic,
-                    **metrics(valid.pickups,p,scale),**info))
+                    **metrics(valid.pickups,p,scale),**scoped_metrics(valid,p,scale,busy),**info))
                 pd.DataFrame(records).to_csv(cvfile,index=False)
                 print(f'CV {fleet} fold {month-6} {name}: MAE {records[-1]["MAE"]:.4f}',flush=True)
                 del model; gc.collect()
         all_cv.extend(records)
-        train=frame[frame.time<'2024-01-01']; test=frame[frame.time>='2024-01-01']
+        train=frame[frame.time<pd.Timestamp('2024-01-01')-pd.Timedelta(hours=168)]; test=frame[frame.time>='2024-01-01']
         scale=mase_scale(train)
         predictions=test[['time','zone','borough','hour','pickups','lag_168','dropoffs_lag1']].copy()
-        predictions['SeasonalNaive']=test.lag_168.to_numpy()
-        final_records=[dict(fleet=fleet,model='SeasonalNaive',**metrics(test.pickups,test.lag_168,scale),
+        predictions['SeasonalNaive']=test.seasonal_count.to_numpy()
+        final_records=[dict(fleet=fleet,model='SeasonalNaive',**metrics(test.pickups,test.seasonal_count,scale),
+                            **scoped_metrics(test,test.seasonal_count,scale,busy),
                             train_seconds=0.,prediction_seconds=0.,train_rows=0,test_rows=len(test),mase_scale=scale)]
         for name in MODEL_NAMES:
             start=time.perf_counter(); model,info=fit_model(name,train,columns,chosen.get(name))
@@ -232,7 +241,7 @@ def train_all():
             path=model_dir/f'{fleet}_{name}.pkl'
             with path.open('wb') as f: pickle.dump(model,f)
             final_records.append(dict(fleet=fleet,model=name,test_rows=len(test),mase_scale=scale,
-                prediction_seconds=predict_secs,model_mb=path.stat().st_size/1e6,**metrics(test.pickups,p,scale),**info))
+                prediction_seconds=predict_secs,model_mb=path.stat().st_size/1e6,**metrics(test.pickups,p,scale),**scoped_metrics(test,p,scale,busy),**info))
             print(f'TEST {fleet} {name}: MAE {final_records[-1]["MAE"]:.4f}',flush=True)
             del model; gc.collect()
         # Matched cross-fleet comparison uses the same XGB parameters and training rows.
@@ -240,14 +249,15 @@ def train_all():
         tic=time.perf_counter(); p=predict_model(model,'XGBoost',test,own)
         predictions['XGBoostOwn']=p
         final_records.append(dict(fleet=fleet,model='XGBoostOwn',test_rows=len(test),mase_scale=scale,
-            prediction_seconds=time.perf_counter()-tic,**metrics(test.pickups,p,scale),**info))
+            prediction_seconds=time.perf_counter()-tic,**metrics(test.pickups,p,scale),**scoped_metrics(test,p,scale,busy),**info))
         with (model_dir/f'{fleet}_XGBoostOwn.pkl').open('wb') as f: pickle.dump(model,f)
         predictions.to_parquet(ROOT/f'results/predictions_{fleet}.parquet',index=False)
         pd.DataFrame(final_records).to_csv(ROOT/f'results/test_{fleet}.csv',index=False)
         all_final.extend(final_records)
         del frame,train,test,predictions,model; gc.collect()
-    pd.DataFrame(all_cv).to_csv(ROOT/'results/cross_validation.csv',index=False)
-    pd.DataFrame(all_final).to_csv(ROOT/'results/test_metrics.csv',index=False)
+    if aggregate:
+        pd.DataFrame(all_cv).to_csv(ROOT/'results/cross_validation.csv',index=False)
+        pd.DataFrame(all_final).to_csv(ROOT/'results/test_metrics.csv',index=False)
     return pd.DataFrame(all_final)
 
 if __name__=='__main__': train_all()
