@@ -12,7 +12,7 @@ and the final test trains on all of 2023 and scores 2024.
 Two buffers keep the evaluation honest:
 
 * ``warmup_hours`` (default 168): the first week of 2023 is dropped from
-  training because ``lag_168`` (and the 4-week same-hour mean) do not exist yet.
+  training because ``lag_168`` (and the same-hour means) do not exist yet.
 * ``gap_hours`` (default 168): the last week before each validation month is
   removed from the *training* set (purging). The longest lag is 168 h, so
   without the gap the final training targets would reappear as lag features
