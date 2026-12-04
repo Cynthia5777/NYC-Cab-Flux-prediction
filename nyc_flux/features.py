@@ -18,9 +18,12 @@ monotone transform, and linear models fit much better with it.
 
 Leakage guards built into the definitions
 -----------------------------------------
-* Trip duration / distance of hour ``h`` are only known once those trips end, so
-  the congestion block uses pickup hours ``ts-4 .. ts-2`` (at least one full hour
-  of slack; trips are capped at 180 min in the panel and >98% are under 1 h).
+* Congestion is measured on trips that have already *ended*: the target is
+  aggregated by pickup time, but ``zone_rel_speed`` uses trips whose drop-off
+  falls in ``[ts-1h, ts)`` (``dropoff_speed_hourly.parquet``), all fully known
+  at ``ts``. Trips still on the road at ``ts`` are missing, which biases speed
+  slightly upward in heavy traffic; dividing by a same-hour baseline built the
+  same way cancels most of that bias.
 * Drop-offs are counted by drop-off time, so the drop-off count of hour ``ts-1``
   is complete at ``ts``.
 * Weather is taken from the row of hour ``ts-1`` (observed, not forecast). In
@@ -75,7 +78,7 @@ from pathlib import Path
 import numpy as np
 import pandas as pd
 
-from .calendar_events import EVENT_COLUMNS, event_flags
+from .calendar_events import EVENT_COLUMNS, HOLIDAY_COLUMNS, SPECIAL_EVENT_COLUMNS, event_flags
 
 DATA_DIR = Path(__file__).resolve().parents[1] / "data" / "processed"
 CACHE_DIR = Path(__file__).resolve().parents[1] / "data" / "features"
@@ -98,34 +101,46 @@ LAGS = (1, 2, 3, 24, 168)
 SHORT_WINDOW = 3      # hours: short-term level (reacts within a few hours)
 DAY_WINDOW = 24       # hours: full daily cycle, removes intra-day seasonality
 N_WEEKS_SAME_HOUR = 4  # weeks averaged for the "same hour of week" level
-CONGESTION_WINDOW = 3  # hours of trip durations averaged
-CONGESTION_OFFSET = 2  # most recent pickup hour used is ts - 2
+CONGESTION_SERVICES = ("yellow", "fhvhv")  # trips pooled for road speed
+CONGESTION_BASE_WEEKS = 6  # weeks in the same-hour-of-week speed baseline (median)
+CONGESTION_SHRINK_K = 20.0  # pseudo-trips pulling a sparse zone's speed toward its borough
 
 FEATURE_GROUPS: dict[str, list[str]] = {
     "zone": ["zone_id", "borough"],
     "calendar": [
         "hour", "dow", "month", "is_weekend", "hour_sin", "hour_cos", "dow_sin", "dow_cos",
     ],
-    "events": list(EVENT_COLUMNS),
+    "holidays": list(HOLIDAY_COLUMNS),
+    "special_events": list(SPECIAL_EVENT_COLUMNS),
     "lags": [f"lag_{k}" for k in LAGS],
     "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "same_hour_4wk_mean"],
     "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3"],
     "weather": ["temp_c", "precip_mm", "precip_3h_mm", "snowfall_cm", "is_snow", "wind_kmh", "humidity",
                 "weather_type"],
     "dropoffs": ["drop_lag_1", "drop_sum_3"],
-    "congestion": ["dur_mean_3", "city_dur_mean_3", "city_speed_mph_3"],
+    "congestion": ["zone_rel_speed"],
     "cross": ["x_lag_1", "x_lag_24", "x_roll_mean_3"],
     "data_quality": ["imputed"],
 }
 # Columns that a linear model should one-hot encode rather than treat as numbers.
+DEFAULT_GROUPS = [g for g in FEATURE_GROUPS if g not in ("special_events",)]
 CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month", "weather_type"]
 ID_COLS = ["ts", "zone_id", "borough"]
 TARGET = "y"
 
 
+# Groups left out of the default feature set: special events are not in the
+# project brief's feature list, so they are only used in an explicit
+# with/without experiment, e.g. feature_columns(DEFAULT_GROUPS + ["special_events"]).
+OPTIONAL_GROUPS = ("special_events",)
+
+
 def feature_columns(groups=None, exclude=()) -> list[str]:
-    """Return feature names for the requested groups (default: all groups)."""
-    groups = list(FEATURE_GROUPS) if groups is None else list(groups)
+    """Return feature names for the requested groups.
+
+    Default: every group except :data:`OPTIONAL_GROUPS` (i.e. without special events).
+    """
+    groups = DEFAULT_GROUPS if groups is None else list(groups)
     cols: list[str] = []
     for g in groups:
         if g in exclude:
@@ -265,29 +280,41 @@ def _neighbor_avg(w: pd.DataFrame, m: np.ndarray) -> pd.DataFrame:
     return pd.DataFrame(out, index=w.index, columns=w.columns)
 
 
-def _weighted_past_mean(value: pd.DataFrame, weight: pd.DataFrame, window: int, offset: int,
-                        axis_all_zones: bool = False):
-    """Trip-weighted mean of a per-hour average (e.g. avg duration) over a past window.
+def _zone_rel_speed(data_dir: Path, hours: pd.DatetimeIndex, zone_ids: np.ndarray,
+                    zone_borough: pd.Series) -> np.ndarray:
+    """Log congestion index per (hour, zone): log(baseline speed / last-hour speed).
 
-    Weighting by trip counts turns the hourly averages back into a proper mean
-    over trips. With ``axis_all_zones=True`` the result is a single city-wide series.
+    * last-hour speed: total miles / total hours of trips (yellow + FHVHV) whose
+      drop-off zone is the zone and drop-off time is in ``[ts-1h, ts)``;
+    * sparse zones are shrunk toward their borough's speed:
+      ``(n * zone + K * borough) / (n + K)``;
+    * baseline: median of that shrunk speed at the same hour of week over the
+      previous ``CONGESTION_BASE_WEEKS`` weeks.
+    > 0 means slower (more congested) than usual for this zone and hour of week.
     """
-    v = value.to_numpy()
-    wt = weight.to_numpy()
-    bad = np.isnan(v) | np.isnan(wt)
-    num = np.where(bad, 0.0, v * wt)
-    den = np.where(bad, 0.0, wt)
-    if axis_all_zones:
-        num = num.sum(axis=1, keepdims=True)
-        den = den.sum(axis=1, keepdims=True)
-        cols = ["city"]
-    else:
-        cols = value.columns
-    num = pd.DataFrame(num, index=value.index, columns=cols)
-    den = pd.DataFrame(den, index=value.index, columns=cols)
-    s_num = _past_sum(num, window, offset)
-    s_den = _past_sum(den, window, offset)
-    return s_num / s_den.where(s_den > 0), s_num, s_den
+    path = Path(data_dir) / "dropoff_speed_hourly.parquet"
+    if not path.exists():
+        warnings.warn(f"{path} missing (run scripts/aggregate_dropoff_speed.py); zone_rel_speed is NaN")
+        return np.full(len(hours) * len(zone_ids), np.nan, dtype="float32")
+    d = pd.read_parquet(path)
+    d = d[d["service"].isin(CONGESTION_SERVICES)]
+    d = d.groupby(["dropoff_hour", "zone_id"], observed=True)[["n_trips", "miles", "minutes"]].sum()
+
+    def wide(c):  # shift(1): trips ending in hour ts-1 describe the roads at ts
+        return d[c].unstack().reindex(index=hours, columns=zone_ids).fillna(0.0).shift(1)
+
+    n, mi, mn = wide("n_trips"), wide("miles"), wide("minutes")
+    zone_speed = 60.0 * mi / mn.where(mn > 0)
+    bor = zone_borough.to_numpy()
+    b_mi, b_mn = mi.T.groupby(bor).sum().T, mn.T.groupby(bor).sum().T
+    bor_speed = (60.0 * b_mi / b_mn.where(b_mn > 0))[bor].set_axis(zone_ids, axis=1)
+    speed = (n * zone_speed.fillna(0.0) + CONGESTION_SHRINK_K * bor_speed) / (n + CONGESTION_SHRINK_K)
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN slices in the first weeks
+        base = np.nanmedian(np.stack([speed.shift(168 * k).to_numpy()
+                                      for k in range(1, CONGESTION_BASE_WEEKS + 1)]), axis=0)
+        out = np.log(base / speed.to_numpy())
+    return out.ravel().astype("float32")
 
 
 def _long(w: pd.DataFrame) -> np.ndarray:
@@ -381,15 +408,14 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}__wxb2.parquet"  # suffix: weather version (borough series + weather_type)
+    cache_path = CACHE_DIR / f"{tag}__v5.parquet"  # suffix: feature-table version (bump when columns change)
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")
         return df
 
-    own = _load_wide(service, ["pickups", "dropoffs", "avg_duration_min", "avg_distance_mi"], data_dir)
+    own = _load_wide(service, ["pickups", "dropoffs"], data_dir)
     pick, drop = own["pickups"], own["dropoffs"]
-    dur, dist = own["avg_duration_min"], own["avg_distance_mi"]
     _check_dense(pick)
     hours, zone_ids = pick.index, pick.columns.to_numpy()
     n_h, n_z = pick.shape
@@ -455,19 +481,8 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["drop_lag_1"] = _long(_log1p(_lag(drop, 1)))
     cols["drop_sum_3"] = _long(_log1p(_past_sum(drop, SHORT_WINDOW)))
 
-    # --- congestion: recent trip durations, lagged by >= 1 extra hour -------
-    zdur, _, _ = _weighted_past_mean(dur, pick, CONGESTION_WINDOW, CONGESTION_OFFSET)
-    cdur, cdur_num, cdur_den = _weighted_past_mean(dur, pick, CONGESTION_WINDOW, CONGESTION_OFFSET,
-                                                   axis_all_zones=True)
-    # City-wide speed = total distance / total time over the same window.
-    dist_ok = dist.where(dur.notna())
-    dur_ok = dur.where(dist.notna())
-    _, cdist_num, _ = _weighted_past_mean(dist_ok, pick, CONGESTION_WINDOW, CONGESTION_OFFSET, True)
-    _, ctime_num, _ = _weighted_past_mean(dur_ok, pick, CONGESTION_WINDOW, CONGESTION_OFFSET, True)
-    speed = 60.0 * cdist_num / ctime_num.where(ctime_num > 0)
-    cols["dur_mean_3"] = _long(zdur)
-    cols["city_dur_mean_3"] = np.repeat(cdur.to_numpy().ravel(), n_z)
-    cols["city_speed_mph_3"] = np.repeat(speed.to_numpy().ravel(), n_z)
+    # --- congestion: last-hour speed of finished trips vs. its usual level ---
+    cols["zone_rel_speed"] = _zone_rel_speed(data_dir, hours, zone_ids, zones.loc[zone_ids, "borough"])
 
     # --- cross-service demand ----------------------------------------------
     if cross_with:
@@ -484,7 +499,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     float_cols = [c for c in df.columns if df[c].dtype == "float64" and c not in ("y",)]
     df[float_cols] = df[float_cols].astype("float32")
     df = df[["ts", "zone_id", "borough", "pickups", "y", "is_data_gap", "is_dst_anomaly"]
-            + [c for c in feature_columns() if c in df.columns and c not in ("zone_id", "borough")]]
+            + [c for c in feature_columns(list(FEATURE_GROUPS)) if c in df.columns and c not in ("zone_id", "borough")]]
 
     if cache:
         CACHE_DIR.mkdir(parents=True, exist_ok=True)

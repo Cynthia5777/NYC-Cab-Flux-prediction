@@ -7,6 +7,8 @@ For every (service, zone, hour) we compute
   avg_distance_mi    mean trip distance of those trips (NaN for the 'fhv' service)
 
 Cleaning rules (documented in data/README.md):
+  * exact duplicate rows are counted once, and yellow/green fare reversals
+    (negative-fare twin of a positive-fare trip) are dropped (tlc_clean.py)
   * keep only trips whose pickup timestamp falls in the file's own month
   * zones 1..263 only (264/265 = Unknown / Outside NYC)
   * duration statistics use trips with 1 <= duration <= 180 minutes only;
@@ -18,6 +20,8 @@ Usage: python scripts/aggregate_hourly.py --raw data/raw --out data/processed
 """
 import argparse, glob, os, re
 import duckdb
+
+from tlc_clean import clean_trips_sql  # dedup + fare-reversal removal
 
 COLS = {
     "yellow": ("tpep_pickup_datetime", "tpep_dropoff_datetime", "PULocationID", "DOLocationID", "trip_distance"),
@@ -35,7 +39,7 @@ def agg_file(con, svc, path):
     base = f"""
       SELECT CAST({pu_t} AS TIMESTAMP) pu_t, CAST({do_t} AS TIMESTAMP) do_t,
              CAST({pu_z} AS INTEGER) pu_z, CAST({do_z} AS INTEGER) do_z, {dist_expr} dist
-      FROM read_parquet('{path}')
+      FROM ({clean_trips_sql(svc, path)})
       WHERE CAST({pu_t} AS TIMESTAMP) >= DATE '{start}'
         AND CAST({pu_t} AS TIMESTAMP) <  DATE '{start}' + INTERVAL 1 MONTH"""
     pu = con.execute(f"""

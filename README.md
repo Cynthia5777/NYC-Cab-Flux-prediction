@@ -15,11 +15,13 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
   Feature groups are listed in `FEATURE_GROUPS`; known recording gaps in `DATA_GAPS` (targets excluded,
   features filled with the same hour one week earlier, flagged by `imputed`); DST spring-forward hours handled like gaps,
   fall-back hours halved, both excluded as targets.
-* `nyc_flux/calendar_events.py` – hand-curated NYC holiday tiers (`hol_major`, `hol_partial`, `hol_eve`) and
-  event flags (`event_unga`, `event_gridlock`, `event_other`) for 2023–2024.
+* `nyc_flux/calendar_events.py` – hand-curated NYC calendar for 2023–2024:
+  holidays (`holiday_federal`, `holiday_partial_closure`, `holiday_eve_period`;
+  group `holidays`, in the main model) and special events (`event_un_general_assembly`,
+  `event_gridlock_alert_day`, `event_large_public`; group `special_events`, only for the with/without experiment).
 * `nyc_flux/cv.py` – expanding-window folds from the brief (train Jan–Jun → validate Jul, …,
   Jan–Oct → Nov 2023; final test 2024), 168 h purge gap, `evaluate(model, df, cols)` with
-  RMSE / MAE / MASE, timing and memory, and `breakdown()` by borough, hour, demand level and busy periods.
+  RMSE / MAE / MASE on three zone scopes (all 263 zones; without the six empty zones `EMPTY_ZONES`, the main score; busy zones), timing and memory, and `breakdown()` by borough, hour, demand level and busy periods.
 * `nyc_flux/baselines.py` – historical mean, seasonal naive and last-value forecasters.
 * `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV.
 
