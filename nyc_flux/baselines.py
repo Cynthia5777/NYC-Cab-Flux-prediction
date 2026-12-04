@@ -56,10 +56,10 @@ class SeasonalNaive(BaseEstimator, RegressorMixin):
 class LastValue(BaseEstimator, RegressorMixin):
     """Persistence forecast: next hour equals the last observed hour (``lag_1``).
 
-    Right after a data gap ``lag_1`` is NaN; then the 4-week same-hour mean is used.
+    Right after a data gap ``lag_1`` is NaN; then the 8-week same-hour mean is used.
     """
 
-    def __init__(self, col: str = "lag_1", fallback: str = "same_hour_4wk_mean"):
+    def __init__(self, col: str = "lag_1", fallback: str = "same_hour_8wk_mean"):
         self.col = col
         self.fallback = fallback
 

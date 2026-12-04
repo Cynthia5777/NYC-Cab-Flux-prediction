@@ -101,7 +101,8 @@ DST_HOURS = DST_SPRING_HOURS + DST_FALL_HOURS
 LAGS = (1, 2, 3, 24, 168)
 SHORT_WINDOW = 3      # hours: short-term level (reacts within a few hours)
 DAY_WINDOW = 24       # hours: full daily cycle, removes intra-day seasonality
-N_WEEKS_SAME_HOUR = 4  # weeks averaged for the "same hour of week" level
+N_WEEKS_SAME_HOUR = 8  # weeks averaged for the "same hour of week" level (8 beat 2 and 4 in CV)
+N_WEEKS_ANOM_BASE = 4  # weeks in the median baseline of anom_3h
 CONGESTION_SERVICES = ("yellow", "fhvhv")  # trips pooled for road speed
 CONGESTION_BASE_WEEKS = 6  # weeks in the same-hour-of-week speed baseline (median)
 CONGESTION_SHRINK_K = 20.0  # pseudo-trips pulling a sparse zone's speed toward its borough
@@ -114,7 +115,7 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "holidays": list(HOLIDAY_COLUMNS),
     "special_events": list(SPECIAL_EVENT_COLUMNS),
     "lags": [f"lag_{k}" for k in LAGS],
-    "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "same_hour_4wk_mean"],
+    "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "anom_3h", "same_hour_8wk_mean"],
     "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3"],
     "weather": ["temp_c", "precip_mm", "precip_3h_mm", "snowfall_cm", "is_snow", "wind_kmh", "humidity",
                 "weather_type"],
@@ -124,22 +125,25 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "data_quality": ["imputed"],
 }
 # Columns that a linear model should one-hot encode rather than treat as numbers.
-DEFAULT_GROUPS = [g for g in FEATURE_GROUPS if g not in ("special_events",)]
 CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month", "weather_type"]
 ID_COLS = ["ts", "zone_id", "borough"]
 TARGET = "y"
 
 
-# Groups left out of the default feature set: special events are not in the
-# project brief's feature list, so they are only used in an explicit
-# with/without experiment, e.g. feature_columns(DEFAULT_GROUPS + ["special_events"]).
-OPTIONAL_GROUPS = ("special_events",)
+# Groups left out of the default feature set, used only in explicit
+# with/without experiments, e.g. feature_columns(DEFAULT_GROUPS + ["cross"]):
+# * special_events: not in the project brief's feature list;
+# * cross: the other service's demand (brief part 4 compares own-service-only
+#   models with models that also see the other service). The main model uses
+#   its own service's data only.
+OPTIONAL_GROUPS = ("special_events", "cross")
+DEFAULT_GROUPS = [g for g in FEATURE_GROUPS if g not in OPTIONAL_GROUPS]
 
 
 def feature_columns(groups=None, exclude=()) -> list[str]:
     """Return feature names for the requested groups.
 
-    Default: every group except :data:`OPTIONAL_GROUPS` (i.e. without special events).
+    Default: every group except :data:`OPTIONAL_GROUPS` (no special events, no cross-service demand).
     """
     groups = DEFAULT_GROUPS if groups is None else list(groups)
     cols: list[str] = []
@@ -207,13 +211,14 @@ def _load_wide(service: str, cols: list[str], data_dir) -> dict[str, pd.DataFram
 def _reads_gap(gap: np.ndarray, weekly: bool = True) -> np.ndarray:
     """True for target hours whose features read a gap hour.
 
-    Own-service features read ts-1 .. ts-24 and the same hour 1-4 weeks back
+    Own-service features read ts-1 .. ts-24 and the same hour (and the three
+    hours before it) 1-``N_WEEKS_SAME_HOUR`` weeks back
     (``weekly=True``); cross-service features only read ts-1 .. ts-24.
     """
     g = pd.Series(gap.astype(float))
     offsets = list(range(1, DAY_WINDOW + 1))
     if weekly:
-        offsets += [168 * j for j in range(1, N_WEEKS_SAME_HOUR + 1)]
+        offsets += [168 * j + d for j in range(1, N_WEEKS_SAME_HOUR + 1) for d in range(4)]
     hit = np.zeros(len(gap), dtype=bool)
     for o in offsets:
         hit |= g.shift(o).fillna(0).to_numpy() > 0
@@ -492,7 +497,15 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["roll_mean_24"] = _long(_log1p(r24))
     # Log ratio of short-term to daily level: > 0 means demand is ramping up.
     cols["trend_3_24"] = cols["roll_mean_3"] - cols["roll_mean_24"]
-    cols["same_hour_4wk_mean"] = _long(_log1p(_same_hour_mean(pick, N_WEEKS_SAME_HOUR)))
+    # Today's anomaly: last 3 hours vs. the median of the same 3 hours over the
+    # previous N_WEEKS_ANOM_BASE weeks. Removes the daily and weekly pattern, so
+    # > 0 means busier than usual for this zone and time (rain, events, ...).
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore", RuntimeWarning)  # all-NaN slices in the first weeks
+        r3_base = np.nanmedian(np.stack([r3.shift(168 * j).to_numpy()
+                                         for j in range(1, N_WEEKS_ANOM_BASE + 1)]), axis=0)
+    cols["anom_3h"] = cols["roll_mean_3"] - np.log1p(r3_base).reshape(-1)
+    cols["same_hour_8wk_mean"] = _long(_log1p(_same_hour_mean(pick, N_WEEKS_SAME_HOUR)))
 
     # --- nearby-zone demand -------------------------------------------------
     nbrs = pd.read_csv(data_dir / "zone_neighbors.csv")

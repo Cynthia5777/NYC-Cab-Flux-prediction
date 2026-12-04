@@ -10,8 +10,11 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
 ## Modelling code (`nyc_flux/`)
 
 * `nyc_flux/features.py` – `build_features(service)` builds the zone × hour feature table
-  (target `y = log1p(next-hour pickups)`, calendar, lags 1/2/3/24/168 h, rolling means and trend,
+  (target `y = log1p(next-hour pickups)`, calendar, lags 1/2/3/24/168 h, rolling means (3 h, 24 h),
+  trend `trend_3_24`, anomaly `anom_3h` (last 3 h vs. the same 3 h over the previous 4 weeks), 8-week same-hour mean,
   neighbouring-zone demand, weather, recent drop-offs, congestion, cross-service demand).
+  The default feature set (`feature_columns()`) uses the service's own data only; the cross-service group
+  (`x_*`) and special events are optional groups for the with/without experiments.
   Feature groups are listed in `FEATURE_GROUPS`; known recording gaps in `DATA_GAPS` (targets excluded,
   features filled with the same hour one week earlier, flagged by `imputed`); DST spring-forward hours handled like gaps,
   fall-back hours halved, both excluded as targets.
