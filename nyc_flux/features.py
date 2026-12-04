@@ -27,6 +27,9 @@ Leakage guards built into the definitions
   Open-Meteo, precipitation at time ``T`` is the total of the hour ending at ``T``.
   Each zone uses its own borough's series (``weather_hourly_borough.csv``: one
   point per borough plus EWR), so local rain differs across the city.
+  ``weather_type`` groups the WMO ``weather_code`` of hour ``ts-1`` into
+  clear / cloudy / drizzle / rain / snow (ids in :data:`WEATHER_TYPES`); it is
+  categorical, so linear models one-hot encode it (see :data:`CATEGORICAL`).
 
 Known data gaps
 ---------------
@@ -107,14 +110,15 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "lags": [f"lag_{k}" for k in LAGS],
     "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "same_hour_4wk_mean"],
     "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3"],
-    "weather": ["temp_c", "precip_mm", "precip_3h_mm", "snowfall_cm", "is_snow", "wind_kmh", "humidity"],
+    "weather": ["temp_c", "precip_mm", "precip_3h_mm", "snowfall_cm", "is_snow", "wind_kmh", "humidity",
+                "weather_type"],
     "dropoffs": ["drop_lag_1", "drop_sum_3"],
     "congestion": ["dur_mean_3", "city_dur_mean_3", "city_speed_mph_3"],
     "cross": ["x_lag_1", "x_lag_24", "x_roll_mean_3"],
     "data_quality": ["imputed"],
 }
 # Columns that a linear model should one-hot encode rather than treat as numbers.
-CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month"]
+CATEGORICAL = ["zone_id", "borough", "hour", "dow", "month", "weather_type"]
 ID_COLS = ["ts", "zone_id", "borough"]
 TARGET = "y"
 
@@ -299,6 +303,20 @@ def _log1p(w: pd.DataFrame) -> pd.DataFrame:
 # Main entry point
 # ---------------------------------------------------------------------------
 
+# WMO weather codes (Open-Meteo `weather_code`) grouped into 5 classes; the
+# integer is the category id used by `weather_type` (one-hot for linear models).
+WEATHER_TYPES = {0: "clear", 1: "cloudy", 2: "drizzle", 3: "rain", 4: "snow"}
+_WMO_GROUP = {0: 0, 1: 0, 2: 1, 3: 1, 45: 1, 48: 1,          # clear / cloudy (fog -> cloudy)
+              51: 2, 53: 2, 55: 2, 56: 2, 57: 2,               # drizzle (incl. freezing)
+              61: 3, 63: 3, 65: 3, 66: 3, 67: 3, 80: 3, 81: 3, 82: 3, 95: 3, 96: 3, 99: 3,  # rain/showers/thunder
+              71: 4, 73: 4, 75: 4, 77: 4, 85: 4, 86: 4}        # snow
+
+
+def _weather_type(code: pd.Series) -> pd.Series:
+    """Map WMO weather codes to the 5 ``WEATHER_TYPES`` ids (NaN where unknown)."""
+    return code.map(_WMO_GROUP).astype("float64")
+
+
 def _weather_by_zone(data_dir: Path, hours: pd.DatetimeIndex,
                      zone_borough: pd.Series) -> dict[str, np.ndarray]:
     """Weather features as (n_hours, n_zones) arrays, taken from hour ``ts-1``.
@@ -329,6 +347,7 @@ def _weather_by_zone(data_dir: Path, hours: pd.DatetimeIndex,
             "is_snow": (prev["snowfall"] > 0).astype(float).where(prev["snowfall"].notna()),
             "wind_kmh": prev["wind_speed_10m"],
             "humidity": prev["relative_humidity_2m"],
+            "weather_type": _weather_type(prev["weather_code"]),
         }
 
     by_b = {b: feats(wx) for b, wx in per_b.items()}
@@ -362,7 +381,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}__wxb.parquet"  # suffix: borough weather version
+    cache_path = CACHE_DIR / f"{tag}__wxb2.parquet"  # suffix: weather version (borough series + weather_type)
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")
