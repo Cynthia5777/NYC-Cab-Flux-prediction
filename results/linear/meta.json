@@ -1,0 +1,54 @@
+{
+  "yellow": {
+    "best_alpha": {
+      "ridge": 0.001,
+      "lasso": 1e-08,
+      "ridge_full": 0.001,
+      "ridge_brief": 100.0,
+      "lasso_1se": 0.0031622776601683794
+    },
+    "condition": {
+      "linear_design": {
+        "p": 325,
+        "n_zero_eig": 6,
+        "cond_nonzero": 348018.2671251759
+      },
+      "all_columns": {
+        "p": 347,
+        "n_zero_eig": 19,
+        "cond_nonzero": 144404.97044764447
+      }
+    },
+    "lasso_onehot_zero": {
+      "best": 3,
+      "1se": 299,
+      "total": 299
+    }
+  },
+  "fhvhv": {
+    "best_alpha": {
+      "ridge": 0.001,
+      "lasso": 1e-08,
+      "ridge_full": 0.001,
+      "ridge_brief": 100.0,
+      "lasso_1se": 0.001
+    },
+    "condition": {
+      "linear_design": {
+        "p": 325,
+        "n_zero_eig": 6,
+        "cond_nonzero": 205745.26292021482
+      },
+      "all_columns": {
+        "p": 347,
+        "n_zero_eig": 19,
+        "cond_nonzero": 186661.2589412341
+      }
+    },
+    "lasso_onehot_zero": {
+      "best": 4,
+      "1se": 288,
+      "total": 299
+    }
+  }
+}
