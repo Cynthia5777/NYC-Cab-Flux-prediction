@@ -11,12 +11,12 @@
       "linear_design": {
         "p": 325,
         "n_zero_eig": 6,
-        "cond_nonzero": 348018.2671251759
+        "cond_nonzero": 343058.9777008657
       },
       "all_columns": {
         "p": 347,
         "n_zero_eig": 19,
-        "cond_nonzero": 144404.97044764447
+        "cond_nonzero": 142421.8020182957
       }
     },
     "lasso_onehot_zero": {
@@ -27,7 +27,7 @@
   },
   "fhvhv": {
     "best_alpha": {
-      "ridge": 0.001,
+      "ridge": 0.0021544346900318843,
       "lasso": 1e-08,
       "ridge_full": 0.001,
       "ridge_brief": 100.0,
@@ -37,16 +37,16 @@
       "linear_design": {
         "p": 325,
         "n_zero_eig": 6,
-        "cond_nonzero": 205745.26292021482
+        "cond_nonzero": 204538.530560064
       },
       "all_columns": {
         "p": 347,
         "n_zero_eig": 19,
-        "cond_nonzero": 186661.2589412341
+        "cond_nonzero": 185591.99362356396
       }
     },
     "lasso_onehot_zero": {
-      "best": 4,
+      "best": 3,
       "1se": 288,
       "total": 299
     }

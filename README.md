@@ -23,7 +23,7 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
   group `holidays`, in the main model) and special events (`event_un_general_assembly`,
   `event_gridlock_alert_day`, `event_large_public`; group `special_events`, only for the with/without experiment).
 * `nyc_flux/cv.py` – expanding-window folds from the brief (train Jan–Jun → validate Jul, …,
-  Jan–Oct → Nov 2023; final test 2024), 168 h purge gap, `evaluate(model, df, cols)` with
+  Jan–Oct → Nov 2023; final test 2024; no purge gap, one-step-ahead target), `evaluate(model, df, cols)` with
   RMSE / MAE / MASE on three zone scopes (all 263 zones; without the six empty zones `EMPTY_ZONES`, the main score; busy zones), timing and memory, and `breakdown()` by borough, hour, demand level and busy periods.
 * `nyc_flux/baselines.py` – historical mean, seasonal naive and last-value forecasters.
 * `nyc_flux/linear.py` – Ridge and Lasso solved through the centred Gram matrix (one pass over the data per fold,
