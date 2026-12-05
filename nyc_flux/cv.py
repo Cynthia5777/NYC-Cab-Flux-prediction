@@ -7,7 +7,7 @@ Folds follow the project brief (expanding window over 2023):
     ...
     fold 5: train Jan-Oct  -> validate Nov
 
-and the final test trains on all of 2023 and scores 2024.
+and the final test trains on all of 2023 (no purge gap) and scores 2024.
 
 Two buffers keep the evaluation honest:
 
@@ -101,8 +101,14 @@ def make_folds(year: int = 2023, first_val_month: int = 7, last_val_month: int =
 
 
 def final_test_fold(train_year: int = 2023, test_year: int = 2024,
-                    gap_hours: int = 168, warmup_hours: int = 168) -> Fold:
-    """Train on the whole of ``train_year`` and test on the whole of ``test_year``."""
+                    gap_hours: int = 0, warmup_hours: int = 168) -> Fold:
+    """Train on the whole of ``train_year`` and test on the whole of ``test_year``.
+
+    No purge gap by default: every hour of ``train_year`` is genuinely known
+    before ``test_year`` starts, and late December holds most of the holiday
+    days of the year (e.g. ``holiday_eve_period``: Dec 24, 26-31), which the
+    CV training windows never contain.
+    """
     start = pd.Timestamp(year=train_year, month=1, day=1) + pd.Timedelta(hours=warmup_hours)
     ts = pd.Timestamp(year=test_year, month=1, day=1)
     return Fold("test", start, ts - pd.Timedelta(hours=gap_hours), ts,
