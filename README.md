@@ -26,6 +26,12 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
   Jan–Oct → Nov 2023; final test 2024), 168 h purge gap, `evaluate(model, df, cols)` with
   RMSE / MAE / MASE on three zone scopes (all 263 zones; without the six empty zones `EMPTY_ZONES`, the main score; busy zones), timing and memory, and `breakdown()` by borough, hour, demand level and busy periods.
 * `nyc_flux/baselines.py` – historical mean, seasonal naive and last-value forecasters.
+* `nyc_flux/linear.py` – Ridge and Lasso solved through the centred Gram matrix (one pass over the data per fold,
+  then Cholesky / eigendecomposition for Ridge and warm-started coordinate descent for Lasso; whole alpha paths in
+  milliseconds to seconds), the linear design matrix (exactly redundant encodings removed), VIF diagnostics.
+* `scripts/run_linear_models.py` – baselines, Ridge and Lasso on the 2023 CV folds for yellow and FHVHV:
+  alpha paths, collinearity diagnostics, Lasso selection stability, solver benchmark against scikit-learn.
+  Results in `results/linear/` (see its README).
 * `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV.
 
 Feature tables are cached in `data/features/` (git-ignored); delete it or pass `refresh=True` to rebuild.
