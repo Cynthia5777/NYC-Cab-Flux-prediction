@@ -1,0 +1,62 @@
+04:45:38 === rf / yellow ===
+04:46:28 [yellow] rf max_features=0.2: rmse_excl_empty=0.3206 (46s)
+04:47:45 [yellow] rf max_features=0.33: rmse_excl_empty=0.3191 (73s)
+04:49:41 [yellow] rf max_features=0.5: rmse_excl_empty=0.3184 (113s)
+04:52:20 [yellow] rf max_features=0.7: rmse_excl_empty=0.3181 (156s)
+04:56:05 [yellow] rf max_features=1.0: rmse_excl_empty=0.3182 (221s)
+04:57:51 [yellow] rf min_samples_leaf=1: rmse_excl_empty=0.3205 (100s)
+04:59:20 [yellow] rf min_samples_leaf=3: rmse_excl_empty=0.3192 (85s)
+05:00:28 [yellow] rf min_samples_leaf=30: rmse_excl_empty=0.3202 (65s)
+05:01:27 [yellow] rf min_samples_leaf=100: rmse_excl_empty=0.3225 (57s)
+05:01:46 [yellow] rf max_samples=0.1: rmse_excl_empty=0.3207 (16s)
+05:02:30 [yellow] rf max_samples=0.25: rmse_excl_empty=0.3197 (40s)
+05:04:26 [yellow] rf max_samples=0.8: rmse_excl_empty=0.3188 (113s)
+05:06:43 [yellow] rf max_samples=1.0: rmse_excl_empty=0.3187 (133s)
+05:10:03 [yellow] rf plateau fold1 done
+05:14:00 [yellow] rf plateau fold2 done
+05:18:40 [yellow] rf plateau fold3 done
+05:23:52 [yellow] rf plateau fold4 done
+05:24:50 === rf / yellow ===
+05:26:21 [yellow] rf plateau fold1 done
+05:28:06 [yellow] rf plateau fold2 done
+05:30:12 [yellow] rf plateau fold3 done
+05:32:31 [yellow] rf plateau fold4 done
+05:35:09 [yellow] rf plateau fold5 done
+05:35:09 [yellow] best RF config: {'n_estimators': 150, 'max_features': 0.5, 'min_samples_leaf': 10, 'max_samples': 0.5}
+05:35:09 === rf / yellow done in 10.3 min ===
+05:35:09 === rf / fhvhv ===
+05:36:42 [fhvhv] rf max_features=0.2: rmse_excl_empty=0.2537 (74s)
+05:38:49 [fhvhv] rf max_features=0.33: rmse_excl_empty=0.2520 (123s)
+05:42:09 [fhvhv] rf max_features=0.5: rmse_excl_empty=0.2511 (196s)
+05:46:49 [fhvhv] rf max_features=0.7: rmse_excl_empty=0.2507 (276s)
+05:53:27 [fhvhv] rf max_features=1.0: rmse_excl_empty=0.2501 (394s)
+05:56:23 [fhvhv] rf min_samples_leaf=1: rmse_excl_empty=0.2499 (169s)
+05:58:51 [fhvhv] rf min_samples_leaf=3: rmse_excl_empty=0.2501 (143s)
+06:00:40 [fhvhv] rf min_samples_leaf=30: rmse_excl_empty=0.2548 (106s)
+06:02:15 [fhvhv] rf min_samples_leaf=100: rmse_excl_empty=0.2590 (92s)
+06:02:45 [fhvhv] rf max_samples=0.1: rmse_excl_empty=0.2562 (28s)
+06:03:58 [fhvhv] rf max_samples=0.25: rmse_excl_empty=0.2536 (70s)
+06:07:07 [fhvhv] rf max_samples=0.8: rmse_excl_empty=0.2509 (185s)
+06:10:49 [fhvhv] rf max_samples=1.0: rmse_excl_empty=0.2507 (217s)
+06:19:26 [fhvhv] rf plateau fold1 done
+06:29:33 [fhvhv] rf plateau fold2 done
+06:40:58 [fhvhv] rf plateau fold3 done
+06:53:41 [fhvhv] rf plateau fold4 done
+07:08:28 [fhvhv] rf plateau fold5 done
+07:08:28 [fhvhv] best RF config: {'n_estimators': 150, 'max_features': 1.0, 'min_samples_leaf': 3, 'max_samples': 0.8}
+07:08:28 === rf / fhvhv done in 93.3 min ===
+07:08:28 === cv / yellow ===
+07:08:29 [yellow] full CV rf ...
+07:26:34 [yellow] rf: rmse_excl_empty=0.3158 all=0.3122 busy=0.3799  folds=[0.3056, 0.3094, 0.3285, 0.3156, 0.3197]
+07:26:35 [yellow] full CV rf_abs ...
+07:44:01 [yellow] rf_abs: rmse_excl_empty=0.3130 all=0.3094 busy=0.3732  folds=[0.3032, 0.307, 0.324, 0.3132, 0.3174]
+07:44:01 [yellow] importance: fitting rf on fold 5
+07:50:05 === cv / yellow done in 41.6 min ===
+07:50:05 === cv / fhvhv ===
+07:50:06   RF memory estimate 12.0 GB > 6.0 GB: min_samples_leaf -> 5
+07:50:06   RF memory estimate 7.2 GB > 6.0 GB: min_samples_leaf -> 8
+07:50:06 [fhvhv] full CV rf ...
+09:21:44 [fhvhv] rf: rmse_excl_empty=0.2442 all=0.2418 busy=0.2409  folds=[0.2476, 0.2346, 0.2524, 0.2403, 0.2459]
+09:21:45   RF memory estimate 12.0 GB > 6.0 GB: min_samples_leaf -> 5
+09:21:45   RF memory estimate 7.2 GB > 6.0 GB: min_samples_leaf -> 8
+09:21:45 [fhvhv] full CV rf_abs ...
