@@ -1,10 +1,10 @@
-# Baselines and linear models (feature set v2, 2023 CV)
+# Baselines and linear models (feature set v1, 2023 CV)
 
 Produced by `python scripts/run_linear_models.py` (about 45 minutes on 4 cores, most of it the
 scikit-learn Lasso benchmark and the near-OLS Lasso fits). Only the 2023 folds are used (no purge gap, folds exactly as in the brief); the 2024 test year is never loaded.
 
-* **Feature set v2** = `feature_columns()` on `main` after PR 10: 39 columns, own-service only, no special events, no
-  cross-service; v1 (after PR 8) plus `nbr_anom_3h`. v1 results: yellow Ridge 0.3272, FHVHV 0.2492.
+* **Feature set v1** = `feature_columns()` on `main` after PR 10: 39 columns, own-service only, no special events, no
+  cross-service. The same set is used by every model (baselines, linear, random forest, XGBoost).
   Linear models use the same information with exactly redundant encodings removed (`linear_design()`:
   no hour/dow sin-cos, `is_weekend`, `borough`, `trend_3_24`, `month`), numerics median-imputed and standardised,
   `zone_id`, `hour`, `dow`, `weather_type` one-hot; everything fit on each training fold only.
@@ -63,10 +63,10 @@ The brief's minimal design (one-hot zone, hour, day, holidays and weather, no la
 
 ## Collinearity
 
-`*_vif.csv`: VIF of the numeric features on fold-5 training rows. With all v2 columns, `trend_3_24`, `roll_mean_3` and
+`*_vif.csv`: VIF of the numeric features on fold-5 training rows. With all v1 columns, `trend_3_24`, `roll_mean_3` and
 `roll_mean_24` have infinite VIF (exact identity); after dedup the largest are `roll_mean_3` (619 yellow / 829 FHVHV),
 `nbr_lag_1` / `nbr_wlag_1` (~400 yellow), `lag_1..3` (75-125), `same_hour_8wk_mean` (~65); weather, holidays and
-`zone_rel_speed` are ~1-3. Gram matrix (200k-row sample): v2 with every encoding has
+`zone_rel_speed` are ~1-3. Gram matrix (200k-row sample): v1 with every encoding has
 19 zero eigenvalues out of 348,
 the linear design 6 of 326
 (the remaining ones: each one-hot block sums to the intercept, plus `is_snow` / `weather_type`=snow, and
