@@ -1,0 +1,9 @@
+19:29:49 === final / yellow ===
+19:29:49 [yellow] final: seasonal_naive_lag168
+19:29:50 [yellow] final: same_hour_8wk_mean
+19:29:51 [yellow] final: historical_mean
+19:29:52 [yellow] final: ridge
+19:30:15 [yellow] final: lasso_1se
+19:30:36 [yellow] final: rf_abs
+19:38:04 [yellow] final: xgb_abs
+19:47:39 === final / yellow done in 17.8 min ===
