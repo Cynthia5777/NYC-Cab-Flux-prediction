@@ -1,0 +1,25 @@
+\begin{table}[H]\centering\small
+\caption{Targeted feature checks, 5-fold CV, RMSE excluding empty zones. $\Delta$ is against the same model's default feature set; ``folds better'' counts folds where the variant beats the default.}
+\label{tab:cv-checks}
+\begin{tabular}{@{}lllrrc@{}}
+\toprule
+Service & Model & Variant & RMSE & $\Delta$ & Folds better \\
+\midrule
+Yellow & Ridge & default features & 0.32731 &  &  \\
+Yellow & Ridge & + \code{hour\_of\_week} & 0.32693 & -0.00038 & 5/5 \\
+Yellow & Ridge & \code{hour\_of\_week} instead of hour, dow & 0.32693 & -0.00038 & 5/5 \\
+Yellow & Ridge & + \code{nbr\_anom\_3h} & 0.32548 & -0.00183 & 5/5 \\
+\addlinespace
+Yellow & HGB & default features & 0.31291 &  &  \\
+Yellow & HGB & + \code{nbr\_anom\_3h} & 0.31236 & -0.00055 & 5/5 \\
+\addlinespace
+FHVHV & Ridge & default features & 0.24932 &  &  \\
+FHVHV & Ridge & + \code{hour\_of\_week} & 0.24714 & -0.00218 & 5/5 \\
+FHVHV & Ridge & \code{hour\_of\_week} instead of hour, dow & 0.24714 & -0.00218 & 5/5 \\
+FHVHV & Ridge & + \code{nbr\_anom\_3h} & 0.24768 & -0.00164 & 5/5 \\
+\addlinespace
+FHVHV & HGB & default features & 0.23485 &  &  \\
+FHVHV & HGB & + \code{nbr\_anom\_3h} & 0.23382 & -0.00103 & 5/5 \\
+\bottomrule
+\end{tabular}
+\end{table}

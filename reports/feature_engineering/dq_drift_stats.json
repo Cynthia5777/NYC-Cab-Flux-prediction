@@ -1,0 +1,226 @@
+{
+ "panel": {
+  "yellow": {
+   "rows": 4614072,
+   "zones": 263,
+   "hours": 17544,
+   "pickups_total": 78081820,
+   "pickups_by_year": {
+    "2023": 37595745,
+    "2024": 40486075
+   },
+   "zero_cells": 2698128,
+   "zero_share": 0.5847607059447707,
+   "zero_cells_no_dropoffs": 1601062,
+   "all_zero_hours": 2,
+   "always_empty_zones_2023": [
+    103,
+    104
+   ],
+   "gap_cells": 22355,
+   "gap_hours": 85,
+   "gap_first": "2023-03-12 02:00:00",
+   "gap_last": "2024-03-10 02:00:00",
+   "dst_cells": 1052,
+   "dst_hours": [
+    "2023-03-12 02:00:00",
+    "2023-11-05 01:00:00",
+    "2024-03-10 02:00:00",
+    "2024-11-03 01:00:00"
+   ],
+   "imputed_cells": 238278
+  },
+  "green": {
+   "rows": 4614072,
+   "zones": 263,
+   "hours": 17544,
+   "pickups_total": 1438626,
+   "pickups_by_year": {
+    "2023": 782531,
+    "2024": 656095
+   },
+   "zero_cells": 4200657,
+   "zero_share": 0.9104012681206535,
+   "zero_cells_no_dropoffs": 3696573,
+   "all_zero_hours": 6,
+   "always_empty_zones_2023": [
+    2,
+    5,
+    12,
+    44,
+    84,
+    99,
+    103,
+    104,
+    105,
+    110,
+    199,
+    204
+   ]
+  },
+  "fhvhv": {
+   "rows": 4614072,
+   "zones": 263,
+   "hours": 17544,
+   "pickups_total": 471936107,
+   "pickups_by_year": {
+    "2023": 232475110,
+    "2024": 239460997
+   },
+   "zero_cells": 203644,
+   "zero_share": 0.044135418779767635,
+   "zero_cells_no_dropoffs": 137074,
+   "all_zero_hours": 0,
+   "always_empty_zones_2023": [
+    103,
+    104
+   ],
+   "gap_cells": 526,
+   "gap_hours": 2,
+   "gap_first": "2023-03-12 02:00:00",
+   "gap_last": "2024-03-10 02:00:00",
+   "dst_cells": 1052,
+   "dst_hours": [
+    "2023-03-12 02:00:00",
+    "2023-11-05 01:00:00",
+    "2024-03-10 02:00:00",
+    "2024-11-03 01:00:00"
+   ],
+   "imputed_cells": 57334
+  }
+ },
+ "drift": {
+  "yellow_borough_yoy": {
+   "Staten Island": -0.2878,
+   "Queens": 0.0214,
+   "Manhattan": 0.0726,
+   "Bronx": 0.923,
+   "Brooklyn": 1.1351
+  },
+  "yellow_borough_share2023": {
+   "Staten Island": 0.0001,
+   "Queens": 0.0984,
+   "Manhattan": 0.8922,
+   "Bronx": 0.0017,
+   "Brooklyn": 0.0074
+  },
+  "fhvhv_borough_yoy": {
+   "Manhattan": -0.0104,
+   "Brooklyn": 0.0525,
+   "Queens": 0.0555,
+   "Bronx": 0.0691,
+   "Staten Island": 0.082
+  },
+  "fhvhv_borough_share2023": {
+   "Manhattan": 0.4047,
+   "Brooklyn": 0.2582,
+   "Queens": 0.2042,
+   "Bronx": 0.119,
+   "Staten Island": 0.014
+  },
+  "yellow_zone_yoy": {
+   "n_zones": 261,
+   "corr_log": 0.995916018722509,
+   "median_ratio": 1.103069216961836,
+   "movers_over_50pct": 7,
+   "top_movers": {
+    "Queensbridge/Ravenswood": 0.78,
+    "East Elmhurst": 0.92,
+    "JFK Airport": 0.98,
+    "East Williamsburg": 1.79,
+    "Williamsburg (North Side)": 1.81,
+    "Crown Heights North": 2.27
+   }
+  },
+  "fhvhv_zone_yoy": {
+   "n_zones": 261,
+   "corr_log": 0.9993889466022216,
+   "median_ratio": 1.0538897838401184,
+   "movers_over_50pct": 0,
+   "top_movers": {
+    "Battery Park": 0.77,
+    "Willets Point": 0.89,
+    "Clinton West": 0.95,
+    "Bronx Park": 1.14,
+    "Broad Channel": 1.25,
+    "Brooklyn Navy Yard": 1.27
+   }
+  },
+  "yellow_bias": {
+   "static_2024_mean": 0.10657719593956277,
+   "roll_2024_mean": -0.046991589338978984,
+   "static_2024_max_abs": 0.1805435876625307,
+   "roll_2024_max_abs": 0.1211649841198633
+  },
+  "fhvhv_bias": {
+   "static_2024_mean": 0.04397247738491961,
+   "roll_2024_mean": -0.023328967930446285,
+   "static_2024_max_abs": 0.09354022182528442,
+   "roll_2024_max_abs": 0.0737486188112846
+  },
+  "yellow_psi": {
+   "roll_mean_24": 0.1249,
+   "nbr_roll_mean_3": 0.0888,
+   "same_hour_8wk_mean": 0.068,
+   "nbr_lag_1": 0.0676,
+   "nbr_wlag_1": 0.0663,
+   "roll_mean_3": 0.0477,
+   "trend_3_24": 0.0449,
+   "anom_3h": 0.0437,
+   "temp_c": 0.0354,
+   "lag_24": 0.0265,
+   "lag_3": 0.0264,
+   "lag_2": 0.0264,
+   "lag_1": 0.0264,
+   "lag_168": 0.0258,
+   "humidity": 0.0167,
+   "drop_sum_3": 0.0039,
+   "zone_rel_speed": 0.0032,
+   "drop_lag_1": 0.0023,
+   "x_roll_mean_3": 0.0013,
+   "x_lag_1": 0.0012,
+   "x_lag_24": 0.0012,
+   "wind_kmh": 0.0011,
+   "precip_3h_mm": 0.0007,
+   "dow_sin": 0.0,
+   "dow": 0.0,
+   "dow_cos": 0.0,
+   "precip_mm": 0.0,
+   "hour": 0.0,
+   "hour_sin": 0.0,
+   "hour_cos": 0.0
+  },
+  "fhvhv_psi": {
+   "x_roll_mean_3": 0.0477,
+   "temp_c": 0.0349,
+   "x_lag_24": 0.0264,
+   "x_lag_1": 0.0264,
+   "humidity": 0.018,
+   "zone_rel_speed": 0.0035,
+   "nbr_roll_mean_3": 0.0029,
+   "nbr_wlag_1": 0.0026,
+   "nbr_lag_1": 0.0025,
+   "roll_mean_24": 0.0023,
+   "same_hour_8wk_mean": 0.0016,
+   "drop_sum_3": 0.0013,
+   "wind_kmh": 0.0013,
+   "roll_mean_3": 0.0013,
+   "drop_lag_1": 0.0012,
+   "lag_3": 0.0012,
+   "lag_2": 0.0012,
+   "precip_3h_mm": 0.0012,
+   "lag_1": 0.0012,
+   "lag_24": 0.0012,
+   "lag_168": 0.001,
+   "anom_3h": 0.0007,
+   "trend_3_24": 0.0001,
+   "dow_sin": 0.0001,
+   "dow": 0.0001,
+   "precip_mm": 0.0001,
+   "dow_cos": 0.0,
+   "hour": 0.0,
+   "hour_cos": 0.0,
+   "hour_sin": 0.0
+  }
+ }
+}
