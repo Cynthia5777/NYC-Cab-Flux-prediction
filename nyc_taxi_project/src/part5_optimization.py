@@ -10,13 +10,17 @@ import matplotlib.pyplot as plt
 from part1_data import ROOT,FLEETS
 from part3_models import MODEL_NAMES
 
-def transport_network(distance,max_km=8.,nearest=12,eligible=None):
+def transport_network(distance,max_km=30.,nearest=12,eligible=None,cost_per_km=2.,ewr_surcharge=10.,zones=None):
     n=len(distance); origins=[]; destinations=[]; costs=[]
     eligible=np.ones(n,dtype=bool) if eligible is None else np.asarray(eligible,dtype=bool)
+    candidates=set()
     for i in range(n):
         for z in np.argsort(distance[i])[:nearest]:
+            candidates.add((i,int(z)));candidates.add((int(z),i))
+    for i,z in sorted(candidates):
             if distance[i,z]<=max_km and eligible[z]:
-                origins.append(i);destinations.append(z);costs.append(2.*distance[i,z])
+                extra=ewr_surcharge if zones is not None and i!=z and (zones[i]==1 or zones[z]==1) else 0.
+                origins.append(i);destinations.append(z);costs.append(cost_per_km*distance[i,z]+extra)
     origins=np.array(origins,dtype=int);destinations=np.array(destinations,dtype=int);costs=np.array(costs)
     m=len(costs)
     # Supply: sum_z x_iz <= s_i. Demand: -sum_i x_iz - u_z <= -d_z.
@@ -50,11 +54,12 @@ def solve_dispatch(demand,supply,network,rho):
 
 def run_optimization():
     spatial=np.load(ROOT/'data/processed/spatial.npz'); zones=spatial['zones']; n=len(zones)
-    network=transport_network(spatial['distance'])
     # 48 calendar-selected hours, covering four times of day in every month.
     # Selection is fixed without consulting realized 2024 demand.
     hours=[pd.Timestamp(2024,m,15,h) for m in range(1,13) for h in [2,8,14,20]]
-    scenarios=[('base',.8,20.),('low_supply',.6,20.),('high_supply',1.0,20.),('low_penalty',.8,5.)]
+    scenarios=[('base',.8,20.,2.,.5),('low_supply',.6,20.,2.,.5),('high_supply',1.,20.,2.,.5),
+        ('low_penalty',.8,5.,2.,.5),('low_move_cost',.8,20.,1.,.5),('high_move_cost',.8,20.,4.,.5),
+        ('threshold_0',.8,20.,2.,0.),('threshold_1',.8,20.,2.,1.)]
     output=ROOT/'results/dispatch_detail.csv'
     records=pd.read_csv(output).to_dict('records') if output.exists() else []
     done={(r['fleet'],r['scenario'],str(r['time']),r['model']) for r in records}
@@ -64,10 +69,10 @@ def run_optimization():
         if fleet=='green':
             eligibility=pd.read_csv(ROOT/'results/green_eligibility.csv').set_index('zone_id')
             allowed=eligibility.loc[zones,'green_dispatch_subset'].to_numpy(dtype=bool)
-        network=transport_network(spatial['distance'],eligible=allowed)
         pred=pd.read_parquet(ROOT/f'results/predictions_{fleet}.parquet')
         pred=pred[pred.time.isin(hours)]
-        for scenario,ratio,rho in scenarios:
+        for scenario,ratio,rho,cost_per_km,demand_threshold in scenarios:
+            network=transport_network(spatial['distance'],eligible=allowed,cost_per_km=cost_per_km,zones=zones)
             for timestamp in hours:
                 sub=pred[pred.time==timestamp].set_index('zone').reindex(zones)
                 assert sub.pickups.notna().all()
@@ -78,17 +83,18 @@ def run_optimization():
                 weights=weights*allowed
                 supply=allocate_supply(supply_total,weights)
                 actual=sub.pickups.to_numpy()*allowed
-                for name in ['NoReposition','SeasonalNaive']+MODEL_NAMES+['XGBoostOwn','Oracle']:
+                for name in ['NoReposition','SeasonalNaive']+MODEL_NAMES+['XGBoostCross','Oracle']:
                     key=(fleet,scenario,str(timestamp),name)
                     if key in done: continue
                     if name=='NoReposition':
                         plan=dict(available=supply*allowed,move_cost=0.,planned_unmet=np.nan,moved=0,predicted_objective=np.nan)
                     else:
                         d=actual if name=='Oracle' else sub[name].to_numpy()*allowed
+                        if name!='Oracle':d=np.where(d<demand_threshold,0.,d)
                         plan=solve_dispatch(d,supply,network,rho)
                         plan['available']=plan['available']*allowed
                     unmet=float(np.maximum(0,actual-plan['available']).sum())
-                    record=dict(fleet=fleet,scenario=scenario,time=str(timestamp),model=name,rho=rho,
+                    record=dict(fleet=fleet,scenario=scenario,time=str(timestamp),model=name,rho=rho,cost_per_km=cost_per_km,demand_threshold=demand_threshold,
                         supply=supply_total,actual_demand=int(actual.sum()),unmet=unmet,
                         forecast_MAE=(np.nan if name=='NoReposition' else float(np.mean(np.abs(actual[allowed]-(actual if name=='Oracle' else sub[name].to_numpy())[allowed])))),
                         service_rate=1-unmet/max(1,actual.sum()),move_cost=plan['move_cost'],moved=plan['moved'],
@@ -115,10 +121,10 @@ def run_optimization():
         move_cost=('move_cost','mean'),moved=('moved','mean'),regret=('regret','mean')).reset_index()
     summary.to_csv(ROOT/'results/dispatch_summary.csv',index=False)
     fig,axes=plt.subplots(1,3,figsize=(12,4))
-    order=['NoReposition','SeasonalNaive']+MODEL_NAMES+['XGBoostOwn','Oracle']
+    order=['NoReposition','SeasonalNaive']+MODEL_NAMES+['XGBoostCross','Oracle']
     for ax,fleet in zip(axes,FLEETS):
         s=summary[(summary.fleet==fleet)&(summary.scenario=='base')].set_index('model').reindex(order)
-        ax.barh(s.index,s.realized_cost,color=['#8995a1']*7+['#c34848','#3a8b75'])
+        ax.barh(s.index,s.realized_cost,color=['#c34848' if x=='XGBoost' else '#3a8b75' if x=='Oracle' else '#8995a1' for x in s.index])
         ax.invert_yaxis();ax.set(title=fleet.upper(),xlabel='Mean realized scenario cost ($ / hour)')
     fig.tight_layout();fig.savefig(ROOT/'figures/dispatch_costs.png');plt.close(fig)
     return summary

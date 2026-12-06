@@ -1,11 +1,11 @@
 {
-  "checked_utc": "2026-12-04T22:52:04.918621+00:00",
+  "checked_utc": "2026-12-06T17:35:11.373673+00:00",
   "passed": true,
-  "cv_rows": 75,
-  "final_metric_rows": 21,
-  "learning_curve_rows": 45,
-  "dispatch_scenarios": 5184,
-  "notebook_code_cells": 20,
+  "cv_rows": 105,
+  "final_metric_rows": 30,
+  "learning_curve_rows": 63,
+  "dispatch_scenarios": 12672,
+  "notebook_code_cells": 25,
   "report_sections": 5,
   "checks": [
     "finished-trip causality",
@@ -18,7 +18,13 @@
     "log/count metric scales",
     "Green destination and realized service masks",
     "Oracle lower bound",
-    "chronological folds",
+    "chronological folds and uncapped formal training",
+    "Gram OLS/Ridge objective equivalence",
+    "deterministic singleton-stratum sampling",
+    "72 raw file cleaning balances",
+    "frozen parameters and common tuning samples",
+    "prediction-to-score reconciliation",
+    "polygon-contact adjacency and EWR cost",
     "executed notebook and native report structure"
   ]
 }

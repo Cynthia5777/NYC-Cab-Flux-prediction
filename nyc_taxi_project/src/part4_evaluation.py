@@ -7,7 +7,7 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt
 from part1_data import ROOT,FLEETS
-from part3_models import (MODEL_NAMES,fit_model,predict_model,metrics,mase_scale,sample_training)
+from part3_models import (MODEL_NAMES,fit_model,predict_model,metrics,mase_scale,sample_training,canonical,team_cv,columns_for)
 
 COLORS=['#335c81','#d57a28','#3a8b75','#9c5087','#c34848','#6b7280','#786bc4']
 plt.rcParams.update({'figure.dpi':120,'savefig.dpi':180,'font.size':10,'axes.spines.top':False,'axes.spines.right':False})
@@ -20,7 +20,7 @@ def evaluate_all():
         p=pd.read_parquet(ROOT/f'results/predictions_{fleet}.parquet')
         train=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet',
             columns=['time','zone','pickups','lag_168','eligible'])
-        train=train[(train.time<pd.Timestamp('2024-01-01')-pd.Timedelta(hours=168))&train.eligible]
+        train=train[(train.time<pd.Timestamp('2024-01-01'))&train.eligible]
         scale=mase_scale(train)
         threshold=train.groupby('time').pickups.sum().quantile(.95)
         actual_city=p.groupby('time').pickups.sum()
@@ -31,17 +31,24 @@ def evaluate_all():
             p['pickup_eligibility']=p.zone.map(eligibility.green_pickup_eligibility).map({-1:'Unresolved',0:'Street-hail excluded airport',1:'Conservative eligible subset'})
         p['nonzero_diagnostic']=np.where(p.pickups>0,'Positive observed demand','Zero observed demand')
         p['demand_level']=pd.cut(p.pickups,[-1,0,9,49,np.inf],labels=['Zero','1-9','10-49','50+'])
-        models=['SeasonalNaive']+MODEL_NAMES+['XGBoostOwn']
+        models=['SeasonalNaive']+MODEL_NAMES+['XGBoostCross','XGBoostEvents']
         for name in models:
-            for dimension in ['Borough','hour','demand_level']+(['pickup_eligibility','nonzero_diagnostic'] if fleet=='green' else []):
-                for group,sub in p.groupby(dimension,observed=True):
-                    summaries.append(dict(fleet=fleet,model=name,dimension=dimension,group=str(group),rows=len(sub),
-                                          **metrics(sub.pickups,sub[name],scale)))
-            sub=p[p.time.isin(busy_times)]
-            busy_records.append(dict(fleet=fleet,model=name,threshold_city_pickups=threshold,busy_hours=len(busy_times),
-                                     rows=len(sub),**metrics(sub.pickups,sub[name],scale)))
+            pred=pd.DataFrame({'ts':p.time,'zone_id':p.zone,'borough':p.Borough,'pickups':p.pickups,
+                'y':np.log1p(p.pickups),'yhat':np.log1p(p[name]),'y_naive':p.lag_168,'fold':'2024'})
+            tables=team_cv.breakdown(pred)
+            for dimension in ['borough','hour','demand_level']:
+                for group,r in tables[dimension].iterrows():
+                    summaries.append(dict(fleet=fleet,model=name,dimension='Borough' if dimension=='borough' else dimension,group=str(group),
+                        rows=int(r.n),RMSLE=r.rmse,MAE_log=r.mae,MAE=r.mae_trips,MASE=r.mae/scale))
+            for period,r in tables['busy'].iterrows():
+                busy_records.append(dict(fleet=fleet,model=name,period=period,rows=int(r.n),RMSLE=r.rmse,MAE_log=r.mae,MAE=r.mae_trips,
+                    threshold_scope='95th percentile within evaluated 2024; retrospective diagnostic'))
+            if fleet=='green':
+                for dimension in ['pickup_eligibility','nonzero_diagnostic']:
+                    for group,sub in p.groupby(dimension,observed=True):
+                        summaries.append(dict(fleet=fleet,model=name,dimension=dimension,group=str(group),rows=len(sub),**metrics(sub.pickups,sub[name],scale)))
         # Paired daily blocks preserve within-day dependence; fixed predictions, no retraining.
-        delta=(np.abs(p.XGBoost-p.pickups)-np.abs(p.XGBoostOwn-p.pickups)).groupby(p.time.dt.normalize()).mean()
+        delta=(np.abs(p.XGBoostCross-p.pickups)-np.abs(p.XGBoost-p.pickups)).groupby(p.time.dt.normalize()).mean()
         boot=np.array([rng.choice(delta.to_numpy(),len(delta),replace=True).mean() for _ in range(1000)])
         paired.append(dict(fleet=fleet,combined_minus_own_MAE=delta.mean(),ci_low=np.quantile(boot,.025),
                            ci_high=np.quantile(boot,.975),days=len(delta)))
@@ -68,7 +75,7 @@ def evaluate_all():
     table=pd.read_csv(ROOT/'results/test_metrics.csv')
     fig,axes=plt.subplots(1,3,figsize=(12,4.1))
     for ax,fleet in zip(axes,FLEETS):
-        sub=table[table.fleet==fleet].set_index('model').reindex(['SeasonalNaive']+MODEL_NAMES+['XGBoostOwn'])
+        sub=table[table.fleet==fleet].set_index('model').reindex(['SeasonalNaive']+MODEL_NAMES+['XGBoostCross','XGBoostEvents'])
         ax.barh(sub.index,sub.MAE,color=COLORS); ax.invert_yaxis(); ax.set(title=fleet.upper(),xlabel='MAE (pickups / zone-hour)')
     fig.tight_layout(); fig.savefig(ROOT/'figures/model_comparison.png'); plt.close(fig)
     errors=pd.DataFrame(summaries)
@@ -79,28 +86,25 @@ def evaluate_all():
             q=s[s.model==name].sort_values('group'); ax.plot(q['group'],q.MAE,label=name)
         ax.set(title=fleet.upper(),xlabel='Local hour',ylabel='MAE'); ax.legend(fontsize=7)
     fig.tight_layout(); fig.savefig(ROOT/'figures/hour_errors.png'); plt.close(fig)
+    for dimension in ['Borough','demand_level']:
+        fig,axes=plt.subplots(1,2,figsize=(11,4))
+        for ax,fleet in zip(axes,['yellow','fhvhv']):
+            q=errors[(errors.fleet==fleet)&(errors.dimension==dimension)&errors.model.isin(MODEL_NAMES)]
+            q.pivot(index='group',columns='model',values='RMSLE').plot.bar(ax=ax)
+            ax.set(title=fleet.upper(),ylabel='Log RMSE');ax.tick_params(axis='x',rotation=30);ax.legend(fontsize=6)
+        fig.tight_layout();fig.savefig(ROOT/f'figures/errors_{dimension}.png');plt.close(fig)
     return table
 
 def special_event_ablation():
-    """Exploratory add-on only: frozen main parameters, identical training rows."""
-    catalog=json.loads((ROOT/'results/feature_catalog.json').read_text())
+    # Both predictions were generated in the single frozen final-evaluation stage.
     records=[]
     for fleet in FLEETS:
-        frame=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet')
-        frame=frame[frame.eligible]
-        train=frame[frame.time<pd.Timestamp('2024-01-01')-pd.Timedelta(hours=168)]
-        test=frame[frame.time>='2024-01-01']
-        cols=catalog[fleet]['event_augmented']
-        params=json.loads((ROOT/f'results/params_{fleet}.json').read_text())['XGBoost']
-        model,info=fit_model('XGBoost',train,cols,params)
-        pred=predict_model(model,'XGBoost',test,cols)
-        measured=metrics(test.pickups,pred,mase_scale(train))
-        base=pd.read_csv(ROOT/f'results/test_{fleet}.csv').set_index('model').loc['XGBoost']
-        records.append(dict(fleet=fleet,base_RMSLE=base.RMSLE,events_RMSLE=measured['RMSLE'],
-            base_MAE=base.MAE,events_MAE=measured['MAE'],**info))
-        del frame,train,test,model;gc.collect()
+        t=pd.read_csv(ROOT/f'results/test_{fleet}.csv').set_index('model')
+        a,b=t.loc['XGBoost'],t.loc['XGBoostEvents']
+        records.append(dict(fleet=fleet,base_RMSLE=a.RMSLE,events_RMSLE=b.RMSLE,base_MAE=a.MAE,events_MAE=b.MAE))
     pd.DataFrame(records).to_csv(ROOT/'results/special_event_ablation.csv',index=False)
     return pd.DataFrame(records)
+
 
 def learning_curves(fleets=None, aggregate=True):
     catalogs=json.loads((ROOT/'data/processed/feature_catalog.json').read_text())
@@ -110,16 +114,17 @@ def learning_curves(fleets=None, aggregate=True):
     for fleet in (FLEETS if fleets is None else fleets):
         df=pd.read_parquet(ROOT/f'data/processed/features_{fleet}.parquet')
         df=df[df.eligible & (df.time<'2023-12-01')]
-        train=df[df.time<pd.Timestamp('2023-11-01')-pd.Timedelta(hours=168)]; valid=df[df.time>='2023-11-01']
-        cols=catalogs[fleet]['combined']; params=json.loads((ROOT/f'results/params_{fleet}.json').read_text())
+        train=df[df.time<pd.Timestamp('2023-11-01')]; valid=df[df.time>='2023-11-01']
+        cols=catalogs[fleet]['main']; params=json.loads((ROOT/f'results/params_{fleet}.json').read_text())
         scale=mase_scale(train)
         for n in [25_000,75_000,250_000]:
             subset=sample_training(train,n)
             for name in MODEL_NAMES:
                 if (fleet,name,n) in done: continue
-                tic=time.perf_counter(); model,info=fit_model(name,subset,cols,params.get(name),cap=n)
+                tic=time.perf_counter(); model_cols=columns_for(catalogs[fleet],name,params.get(name,{}))
+                model,info=fit_model(name,subset,model_cols,params.get(name),cap=n)
                 if name=='HistoricalMean': info['train_seconds']=time.perf_counter()-tic
-                tic=time.perf_counter(); pred=predict_model(model,name,valid,cols)
+                tic=time.perf_counter(); pred=predict_model(model,name,valid,model_cols)
                 records.append(dict(fleet=fleet,model=name,requested_rows=n,validation_rows=len(valid),
                    prediction_seconds=time.perf_counter()-tic,**metrics(valid.pickups,pred,scale),**info))
                 pd.DataFrame(records).to_csv(output,index=False)
@@ -141,6 +146,13 @@ def plot_learning_curves(result):
         axes[1,j].set(xlabel='Training rows',ylabel='Training seconds',xscale='log',yscale='log')
     axes[0,0].legend(fontsize=7)
     fig.tight_layout(); fig.savefig(ROOT/'figures/learning_curves.png'); plt.close(fig)
+    fig,axes=plt.subplots(2,2,figsize=(10,6))
+    for ax,metric in zip(axes.flat,['RMSLE','train_seconds','prediction_seconds','peak_rss_mb']):
+        for name in MODEL_NAMES:
+            q=result[(result.fleet=='yellow')&(result.model==name)].sort_values('requested_rows')
+            ax.plot(q.requested_rows,q[metric],'o-',label=name)
+        ax.set(xlabel='Training rows',ylabel=metric,xscale='log');ax.legend(fontsize=6)
+    fig.tight_layout();fig.savefig(ROOT/'figures/learning_resources.png');plt.close(fig)
     return result
 
 if __name__=='__main__':

@@ -26,25 +26,26 @@ def parallel_stage(stage,jobs):
         print('Completed',stage,fleet,flush=True)
     with ThreadPoolExecutor(max_workers=jobs) as executor:
         list(executor.map(run,FLEETS))
-    if stage=='models':
+    if stage in ['models','tune','cv','final']:
         for src,dst in [('cv','cross_validation'),('test','test_metrics')]:
-            pd.concat([pd.read_csv(ROOT/f'results/{src}_{f}.csv') for f in FLEETS]).to_csv(ROOT/f'results/{dst}.csv',index=False)
+            paths=[ROOT/f'results/{src}_{f}.csv' for f in FLEETS]
+            if all(p.exists() for p in paths):pd.concat([pd.read_csv(p) for p in paths]).to_csv(ROOT/f'results/{dst}.csv',index=False)
     else:
         from part4_evaluation import plot_learning_curves
         table=pd.concat([pd.read_csv(ROOT/f'results/learning_{f}.csv') for f in FLEETS])
         table.to_csv(ROOT/'results/learning_curves.csv',index=False);plot_learning_curves(table)
 
 def main():
-    p=argparse.ArgumentParser();p.add_argument('--stage',default='all',choices=['all','data','features','models','evaluation','learning','optimization','resume'])
-    p.add_argument('--jobs',type=int,default=2,choices=[1,2,3]);p.add_argument('--worker',choices=FLEETS)
+    p=argparse.ArgumentParser();p.add_argument('--stage',default='all',choices=['all','data','features','models','evaluation','learning','optimization','resume','tune','cv','final'])
+    p.add_argument('--jobs',type=int,default=1,choices=[1,2,3]);p.add_argument('--worker',choices=FLEETS)
     args=p.parse_args();stage=args.stage
     if args.worker:
         # Separate processes may resume the same service; never duplicate a fit.
         with (ROOT/f'tmp/{stage}_{args.worker}.lock').open('a') as lock:
             fcntl.flock(lock,fcntl.LOCK_EX)
-            if stage=='models':
+            if stage in ['models','tune','cv','final']:
                 from part3_models import train_all
-                train_all([args.worker],aggregate=False)
+                train_all([args.worker],aggregate=False,phase='all' if stage=='models' else stage)
             elif stage=='learning':
                 from part4_evaluation import learning_curves
                 learning_curves([args.worker],aggregate=False)
@@ -56,9 +57,10 @@ def main():
     if stage in ['all','features']:
         from part2_features import build_features
         build_features()
-    if stage in ['all','resume','models']:
+    if stage in ['all','resume','models','tune','cv','final']:
         check_fingerprint()
-        parallel_stage('models',args.jobs)
+        for phase in (['tune','cv','final'] if stage in ['all','resume','models'] else [stage]):
+            parallel_stage(phase,args.jobs)
     if stage in ['all','resume','evaluation']:
         from part4_evaluation import evaluate_all,special_event_ablation
         evaluate_all();special_event_ablation()

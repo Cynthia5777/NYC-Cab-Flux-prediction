@@ -273,8 +273,8 @@ def _neighbor_matrices(zone_ids: np.ndarray, neighbors: pd.DataFrame):
     # Clip distance so that touching tiny zones do not dominate the weights.
     wd = np.zeros((n, n))
     wd[i, j] = 1.0 / np.clip(nb.dist_km.to_numpy(), 0.5, None)
-    a /= a.sum(axis=1, keepdims=True)
-    wd /= wd.sum(axis=1, keepdims=True)
+    a /= np.maximum(a.sum(axis=1, keepdims=True), 1)
+    wd /= np.maximum(wd.sum(axis=1, keepdims=True), 1e-12)
     return a, wd
 
 
@@ -417,7 +417,7 @@ def _weather_by_zone(data_dir: Path, hours: pd.DatetimeIndex,
     return out
 
 
-def build_features(service: str = "yellow", cross_with: str | None = "default",
+def build_features(service: str = "yellow", cross_with: str | None = None,
                    data_dir: Path | str = DATA_DIR, cache: bool = True,
                    refresh: bool = False) -> pd.DataFrame:
     """Build the full feature table (2023-01-01 .. 2024-12-31) for one service.
@@ -440,7 +440,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}__v7.parquet"  # suffix: feature-table version (bump when columns change)
+    cache_path = CACHE_DIR / f"{tag}__v9.parquet"  # unified PR 10 + own-service congestion fixes
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")
@@ -516,7 +516,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["nbr_roll_mean_3"] = _long(_log1p(_neighbor_avg(r3, a_mean)))
     # Neighbours' mean of anom_3h: a demand shock shared by the surrounding area (rain, an event,
     # a transit outage). Averaged over neighbours that have a value (anom_3h is NaN in the first weeks).
-    # Improved 5-fold CV RMSE on every fold for Ridge and HistGradientBoosting, yellow and FHVHV.
+    # PR 10 reports Ridge improvement in 5/5 folds; HGB yellow 4/5, HVFHV 5/5.
     anom = cols["anom_3h"].reshape(len(hours), n_z)
     with np.errstate(invalid="ignore", divide="ignore"):
         nb_sum = np.nan_to_num(anom) @ a_mean.T
