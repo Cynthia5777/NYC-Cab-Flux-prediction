@@ -23,6 +23,12 @@ Usage:
 
     python scripts/run_tree_models.py --stage sweep search rf cv ablation [--services yellow fhvhv]
     python scripts/run_tree_models.py --stage final
+    python scripts/run_tree_models.py --stage figures
+
+XGBoost and RF can run on different machines, e.g. ``--stage sweep search cv
+ablation --models xgb`` on one and ``--stage rf cv --models rf`` on the other:
+tuned parameters, CV summaries and importance are written to one file per
+model family.
 
 Only the ``final`` stage loads 2024.
 """
@@ -296,12 +302,13 @@ def stage_rf(service: str, args) -> None:
 # Params file
 # ---------------------------------------------------------------------------
 
-def _params_path(service):
-    return OUT / f"{service}_best_params.json"
+def _params_path(service, model):
+    # one file per model family, so XGBoost and RF can be tuned on different machines
+    return OUT / f"{service}_{model.split('_')[0]}_params.json"
 
 
 def _update_params(service, model, params, info=None):
-    path = _params_path(service)
+    path = _params_path(service, model)
     d = json.loads(path.read_text()) if path.exists() else {}
     d[model] = params
     if info:
@@ -310,7 +317,11 @@ def _update_params(service, model, params, info=None):
 
 
 def best_params(service) -> dict:
-    return json.loads(_params_path(service).read_text())
+    d = {}
+    for path in [OUT / f"{service}_best_params.json"] + sorted(OUT.glob(f"{service}_*_params.json")):
+        if path.exists():           # (first file: combined format of the first runs)
+            d.update(json.loads(path.read_text()))
+    return d
 
 
 def rf_memory_safe(params: dict, n_rows: int, budget_gb: float) -> dict:
@@ -335,10 +346,13 @@ def rf_memory_safe(params: dict, n_rows: int, budget_gb: float) -> dict:
 # ---------------------------------------------------------------------------
 
 def _models(service, args, df=None, residual=True, drop=(), n_rows=None):
+    """Tuned XGBoost and RF (None for a family that has not been tuned yet)."""
     bp = best_params(service)
-    xgb = XGBFlux(**bp["xgb"], residual=residual, drop_features=drop, n_jobs=args.n_jobs)
-    rfp = rf_memory_safe(bp["rf"], n_rows or 2_000_000, args.rf_mem_gb)
-    rf = RFFlux(**rfp, residual=residual, drop_features=drop, n_jobs=args.n_jobs)
+    xgb = XGBFlux(**bp["xgb"], residual=residual, drop_features=drop, n_jobs=args.n_jobs) if "xgb" in bp else None
+    rf = None
+    if "rf" in bp:
+        rfp = rf_memory_safe(bp["rf"], n_rows or 2_000_000, args.rf_mem_gb)
+        rf = RFFlux(**rfp, residual=residual, drop_features=drop, n_jobs=args.n_jobs)
     return xgb, rf
 
 
@@ -346,12 +360,13 @@ def stage_cv(service: str, args) -> None:
     df = load(service)
     cols = model_cols()
     n5 = int(cv.split_masks(df, cv.make_folds()[-1])[0].sum())
-    summ_path = OUT / f"{service}_cv_summary.csv"
-    done = done_keys(summ_path, "model")
     PRED.mkdir(parents=True, exist_ok=True)
     for name, residual, kind in [("xgb", True, "xgb"), ("rf", True, "rf"),
                                  ("xgb_abs", False, "xgb"), ("rf_abs", False, "rf")]:
-        if name in done:
+        if kind not in args.models:
+            continue
+        summ_path = OUT / f"{service}_{kind}_cv_summary.csv"
+        if name in done_keys(summ_path, "model"):
             continue
         if kind == "rf" and not residual and "rf_abs" in args.skip:
             continue
@@ -380,9 +395,6 @@ def stage_cv(service: str, args) -> None:
 
 
 def importance(service, args, df, cols) -> None:
-    path = OUT / f"{service}_importance.csv"
-    if path.exists():
-        return
     fold = cv.make_folds()[-1]
     ok = (df[cv.SEASONAL_COL].notna() & df[cv.TARGET].notna()).to_numpy() & \
          ~df["is_dst_anomaly"].to_numpy(dtype=bool)
@@ -393,8 +405,11 @@ def importance(service, args, df, cols) -> None:
     keep = ~np.isin(df.loc[va, "zone_id"], cv.EMPTY_ZONES)
     feats = {c: [c] for c in feature_columns()}
     groups = {g: FEATURE_GROUPS[g] for g in DEFAULT_GROUPS}
-    frames = []
     for name, m in [("xgb", xgb), ("rf", rf)]:
+        path = OUT / f"{service}_{name}_importance.csv"
+        if name not in args.models or path.exists():
+            continue
+        frames = []
         log(f"[{service}] importance: fitting {name} on fold 5")
         m.fit(df.loc[tr, cols], df.loc[tr, cv.TARGET])
         imp = m.importance() if name == "rf" else m.importance("total_gain")
@@ -407,8 +422,8 @@ def importance(service, args, df, cols) -> None:
         frames.append(pd.DataFrame({"model": name, "level": "group", "name": perm_g.index,
                                     "split_importance": [imp.reindex(FEATURE_GROUPS[g]).sum() for g in perm_g.index],
                                     "perm_delta_rmse": perm_g.values}))
+        pd.concat(frames).to_csv(path, index=False)
         del m
-    pd.concat(frames).to_csv(path, index=False)
 
 
 # ---------------------------------------------------------------------------
@@ -605,13 +620,13 @@ def figures(services) -> None:
 
     # Importance (grouped permutation)
     for s in services:
-        path = OUT / f"{s}_importance.csv"
-        if not path.exists():
+        paths = [p for p in (OUT / f"{s}_xgb_importance.csv", OUT / f"{s}_rf_importance.csv") if p.exists()]
+        if not paths:
             continue
-        imp = pd.read_csv(path)
+        imp = pd.concat([pd.read_csv(p) for p in paths])
         g = imp[imp["level"] == "group"]
-        fig, axes = plt.subplots(1, 2, figsize=(12, 4.2))
-        for ax, (kind, d) in zip(axes, g.groupby("model")):
+        fig, axes = plt.subplots(1, 2, figsize=(12, 4.2), squeeze=False)
+        for ax, (kind, d) in zip(axes[0], g.groupby("model")):
             d = d.sort_values("perm_delta_rmse")
             ax.barh(d["name"], d["perm_delta_rmse"], color=MODEL_COLORS.get(kind), height=0.6)
             ax.set_title(f"{s} {kind}: grouped permutation importance (fold 5)")
@@ -660,6 +675,8 @@ def main() -> None:
     ap.add_argument("--rf-mem-gb", type=float, default=8.0, help="memory budget for one forest")
     ap.add_argument("--ablation-models", nargs="+", default=["xgb"], choices=["xgb", "rf"])
     ap.add_argument("--skip", nargs="*", default=[], help="e.g. rf_abs to skip the absolute-target forest")
+    ap.add_argument("--models", nargs="+", default=["xgb", "rf"], choices=["xgb", "rf"],
+                    help="model families for the cv stage (lets XGBoost and RF run on different machines)")
     args = ap.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
     for stage in args.stage:
@@ -670,7 +687,8 @@ def main() -> None:
             log(f"=== {stage} / {s} ===")
             STAGES[stage](s, args)
             log(f"=== {stage} / {s} done in {(time.time() - t0) / 60:.1f} min ===")
-    figures(args.services)
+    if "figures" in args.stage:
+        figures(args.services)
 
 
 if __name__ == "__main__":
