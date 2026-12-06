@@ -1,22 +1,22 @@
 {
   "yellow": {
     "best_alpha": {
-      "ridge": 0.001,
+      "ridge": 21.54434690031882,
       "lasso": 1e-08,
-      "ridge_full": 0.001,
+      "ridge_full": 100.0,
       "ridge_brief": 100.0,
-      "lasso_1se": 0.0031622776601683794
+      "lasso_1se": 0.005623413251903491
     },
     "condition": {
       "linear_design": {
-        "p": 325,
+        "p": 326,
         "n_zero_eig": 6,
-        "cond_nonzero": 343058.9777008657
+        "cond_nonzero": 345158.8908220923
       },
       "all_columns": {
-        "p": 347,
+        "p": 348,
         "n_zero_eig": 19,
-        "cond_nonzero": 142421.8020182957
+        "cond_nonzero": 142596.19007468963
       }
     },
     "lasso_onehot_zero": {
@@ -27,7 +27,7 @@
   },
   "fhvhv": {
     "best_alpha": {
-      "ridge": 0.0021544346900318843,
+      "ridge": 0.004641588833612777,
       "lasso": 1e-08,
       "ridge_full": 0.001,
       "ridge_brief": 100.0,
@@ -35,14 +35,14 @@
     },
     "condition": {
       "linear_design": {
-        "p": 325,
+        "p": 326,
         "n_zero_eig": 6,
-        "cond_nonzero": 204538.530560064
+        "cond_nonzero": 204795.47170614183
       },
       "all_columns": {
-        "p": 347,
+        "p": 348,
         "n_zero_eig": 19,
-        "cond_nonzero": 185591.99362356396
+        "cond_nonzero": 186109.581723223
       }
     },
     "lasso_onehot_zero": {

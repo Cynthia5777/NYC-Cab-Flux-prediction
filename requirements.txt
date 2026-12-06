@@ -8,3 +8,4 @@ holidays>=0.40
 numpy
 scikit-learn
 xgboost
+statsmodels
