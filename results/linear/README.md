@@ -114,3 +114,22 @@ where last week was exactly 0. Zone-specific surges (`zone_busy`: above the zone
   Lasso, with the number of non-zero Lasso coefficients.
 * `figures/<service>_coef_paths.png`: coefficient paths of the main numeric features (fold 5).
 * `figures/<service>_feature_correlation.png`: correlation matrix of the numeric features.
+
+## Interpretable linear regression ("normal level + deviations")
+
+`python scripts/interpretable_linear.py`. The full Ridge is the most accurate, but its lag / rolling / neighbour
+features are collinear (VIF up to ~800), so single coefficients can't be read. The same information re-expressed
+relative to the zone's normal level `L = same_hour_8wk_mean` gives a 10-feature model with VIF <= 1.4 (yellow) / 1.6
+(FHVHV), every coefficient significant at 5% with zone-clustered standard errors, and signs stable in all 5 folds:
+
+| | yellow | FHVHV |
+|---|---|---|
+| CV RMSE excl. empty (full Ridge) | 0.3278 (0.3253, +0.8%) | 0.2531 (0.2475, +2.3%) |
+
+Features: `level_8wk` = L; `dev_lag1/24/168` = lag - L; `nbr_anom_3h`; `nbr_trend` = `nbr_wlag_1 - nbr_roll_mean_3`;
+`zone_rel_speed`; `precip_mm`; `temp_c`; plus `holiday_federal` (yellow) or `anom_3h` (FHVHV). The candidate not
+significant for a service was dropped (yellow `anom_3h`, p = 0.77; FHVHV `holiday_federal`, p = 0.19).
+`interpretable_<service>_ols.csv` holds OLS coefficients (per sd and raw), clustered SE, t, p and VIF (fit on fold-5
+training rows, Jan-Oct 2023); `interpretable_<service>_coef_folds.csv` the coefficient in each fold;
+`interpretable_<service>_cv.csv` the fold scores. The raw coefficient of `level_8wk` is 1.00 for both services:
+a change in the normal level passes one-for-one into the forecast.
