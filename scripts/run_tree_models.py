@@ -61,7 +61,7 @@ METRIC = "rmse_excl_empty"   # main selection metric
 SERVICE_COLORS = {"yellow": "#f47230", "fhvhv": "#257de0"}
 MODEL_COLORS = {"seasonal_naive_lag168": "#9aa0a6", "same_hour_8wk_mean": "#5f6368",
                 "historical_mean": "#00b894", "ridge": "#6a4ce2", "lasso_1se": "#c76bd6",
-                "rf": "#2e9e44", "xgb": "#257de0", "xgb_abs": "#f47230"}
+                "rf": "#2e9e44", "rf_abs": "#e8710a", "xgb": "#257de0", "xgb_abs": "#f47230"}
 
 XGB_BASE = dict(learning_rate=0.1, max_depth=8, min_child_weight=1.0, subsample=0.8,
                 colsample_bytree=0.8, reg_lambda=1.0, reg_alpha=0.0, gamma=0.0)
@@ -496,6 +496,7 @@ def stage_final(service: str, args) -> None:
         ("ridge", GramRidge(num, cat, alpha=lin["ridge"]), num + cat),
         ("lasso_1se", GramLasso(num, cat, alpha=lin["lasso_1se"]), num + cat),
         ("rf", RFFlux(**rfp, n_jobs=args.n_jobs), model_cols()),
+        ("rf_abs", RFFlux(**rfp, residual=False, n_jobs=args.n_jobs), model_cols()),
         ("xgb", XGBFlux(**bp["xgb"], n_rounds=n_rounds, n_jobs=args.n_jobs), model_cols()),
         ("xgb_abs", XGBFlux(**bp["xgb"], residual=False, n_rounds=n_rounds, n_jobs=args.n_jobs), model_cols()),
     ]
