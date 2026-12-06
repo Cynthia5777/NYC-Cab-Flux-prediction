@@ -60,3 +60,8 @@
 09:21:45   RF memory estimate 12.0 GB > 6.0 GB: min_samples_leaf -> 5
 09:21:45   RF memory estimate 7.2 GB > 6.0 GB: min_samples_leaf -> 8
 09:21:45 [fhvhv] full CV rf_abs ...
+10:36:09 [fhvhv] rf_abs: rmse_excl_empty=0.2387 all=0.2365 busy=0.2354  folds=[0.2416, 0.231, 0.247, 0.2337, 0.2405]
+10:36:09   RF memory estimate 12.0 GB > 6.0 GB: min_samples_leaf -> 5
+10:36:09   RF memory estimate 7.2 GB > 6.0 GB: min_samples_leaf -> 8
+10:36:09 [fhvhv] importance: fitting rf on fold 5
+11:00:41 === cv / fhvhv done in 190.6 min ===
