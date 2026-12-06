@@ -67,12 +67,12 @@ XGB_BASE = dict(learning_rate=0.1, max_depth=8, min_child_weight=1.0, subsample=
                 colsample_bytree=0.8, reg_lambda=1.0, reg_alpha=0.0, gamma=0.0)
 XGB_SWEEP = {
     "learning_rate": [0.02, 0.05, 0.1, 0.2, 0.3],
-    "max_depth": [4, 6, 8, 10, 12],
-    "min_child_weight": [1, 5, 20, 50, 200],
+    "max_depth": [2, 3, 4, 6, 8, 10, 12],
+    "min_child_weight": [1, 5, 20, 50, 200, 1000, 5000],
     "subsample": [0.5, 0.7, 0.8, 1.0],
     "colsample_bytree": [0.4, 0.6, 0.8, 1.0],
-    "reg_lambda": [0, 1, 5, 20, 100],
-    "reg_alpha": [0, 0.1, 1, 5],
+    "reg_lambda": [0, 1, 5, 20, 100, 500, 2000],
+    "reg_alpha": [0, 0.1, 1, 5, 20, 100],
     "gamma": [0, 0.1, 1, 5],
 }
 RF_BASE = dict(n_estimators=100, max_features=0.33, min_samples_leaf=10, max_samples=0.5)
@@ -137,6 +137,9 @@ def cv_record(res: cv.CVResult, **extra) -> dict:
 
 def append_csv(path: Path, rec: dict) -> None:
     row = pd.DataFrame([rec])
+    if path.exists():   # keep the existing column order (rows copied from the CSV may be reordered)
+        header = pd.read_csv(path, nrows=0).columns
+        row = row.reindex(columns=header)
     row.to_csv(path, mode="a", header=not path.exists(), index=False)
 
 
@@ -150,7 +153,8 @@ def sweep_done(path: Path) -> tuple[set, dict]:
     if not path.exists():
         return set(), {}
     d = pd.read_csv(path)
-    return set(zip(d["param"], d["value"].astype(float))), {k: r for k, r in d.groupby("key").first().iterrows()}
+    first = d.groupby("key", as_index=False).first()
+    return set(zip(d["param"], d["value"].astype(float))), {r["key"]: r for _, r in first.iterrows()}
 
 
 def cfg_key(d: dict) -> str:
@@ -200,15 +204,19 @@ def sweep_optimum(service: str) -> dict:
 
 
 def sample_xgb(rng) -> dict:
+    """Random-search space, centred on the one-factor sweep results (shallow,
+    strongly regularised trees won for both services; see the sweep figure)."""
+    def logu(lo, hi):
+        return float(np.exp(rng.uniform(np.log(lo), np.log(hi))))
     return {
-        "learning_rate": float(np.exp(rng.uniform(np.log(0.03), np.log(0.2)))),
-        "max_depth": int(rng.integers(5, 13)),
-        "min_child_weight": float(np.exp(rng.uniform(np.log(1), np.log(300)))),
-        "subsample": float(rng.uniform(0.5, 1.0)),
-        "colsample_bytree": float(rng.uniform(0.4, 1.0)),
-        "reg_lambda": float(np.exp(rng.uniform(np.log(0.1), np.log(100)))),
-        "reg_alpha": float(0 if rng.random() < 0.3 else np.exp(rng.uniform(np.log(0.01), np.log(10)))),
-        "gamma": float(0 if rng.random() < 0.3 else np.exp(rng.uniform(np.log(0.01), np.log(10)))),
+        "learning_rate": logu(0.02, 0.1),
+        "max_depth": int(rng.integers(2, 8)),
+        "min_child_weight": logu(10, 5000),
+        "subsample": float(rng.uniform(0.6, 1.0)),
+        "colsample_bytree": float(rng.uniform(0.3, 0.9)),
+        "reg_lambda": logu(1, 2000),
+        "reg_alpha": float(0 if rng.random() < 0.2 else logu(0.1, 100)),
+        "gamma": float(0 if rng.random() < 0.4 else logu(0.01, 5)),
     }
 
 
@@ -217,7 +225,7 @@ def stage_search(service: str, args) -> None:
     sub = subsample_mask(df, args.frac)
     cols = model_cols()
     path = OUT / f"{service}_xgb_search.csv"
-    rng = np.random.default_rng(2023)
+    rng = np.random.default_rng(2024)  # (2023 = first, too wide space; those rows stay in the CSV)
     configs = [sweep_optimum(service)] + [sample_xgb(rng) for _ in range(args.n_search)]
     seen = done_keys(path)
     for i, cfg in enumerate(configs):
