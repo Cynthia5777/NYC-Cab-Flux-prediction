@@ -62,9 +62,12 @@ This rule shapes several features below: drop-offs and congestion are keyed by d
 from the observed hour $t-1$, not a forecast.
 
 \paragraph{Evaluation protocol.} Model and feature choices are made on five expanding-window folds in 2023
-(validation months July to November). Each fold trains on 1~January plus a 168-hour warm-up up to one week
-before the validation month (a 168-hour gap, so no lag feature of a validation row overlaps a training target).
-The whole of 2024 is held out as a single final test, used once. Three scoring scopes are reported:
+(validation months July to November). Each fold trains from the end of a 168-hour warm-up (the first week of
+January, where \code{lag\_168} and the same-hour means do not yet exist) up to the start of the validation month,
+with no purge gap. A gap is not needed because the target is the next hour only: training targets never overlap
+validation targets, and the last training hours reappearing as lag features of the first validation rows is
+information genuinely available at forecast time. (Purging one week changed the 5-fold mean RMSE by less than
+0.001.) The whole of 2024 is held out as a single final test, used once, with a model trained on all of 2023. Three scoring scopes are reported:
 \begin{itemize}
 \item \textbf{RMSE (excl.\ empty)}: the main metric. It drops six zones with essentially no pickups in any service
 (Jamaica Bay, the three Governor's/Ellis/Liberty Island zones, Great Kills Park and Rikers Island), whose
@@ -395,8 +398,9 @@ stopping on the last 14 days of each training window.
 \input{tab_cv_checks}
 
 \paragraph{Changes to the default set.} \code{nbr\_anom\_3h} enters the shared default feature set: it improves
-every fold for both models on both services. \code{hour\_of\_week} was tested but not adopted. Its gain for Ridge
-is small (0.0004 yellow, 0.0022 FHVHV), and the linear models serve as interpretable intermediate steps for
+RMSE for both models on both services, on every fold except one yellow fold for gradient boosting
+(Ridge: $-0.0018$ yellow, $-0.0017$ FHVHV; HGB: $-0.0011$ yellow, $-0.0009$ FHVHV). \code{hour\_of\_week} was tested but not adopted. Its gain for Ridge
+is small (0.0003 yellow, 0.0022 FHVHV), and the linear models serve as interpretable intermediate steps for
 studying regularisation, not as the most accurate model; keeping one shared feature set for every model matters
 more. The final models should be tuned on this 39-column set.
 
@@ -504,7 +508,9 @@ part of the project report. The numbers below only indicate which groups carry s
 
 Each default group is removed in turn and the model is re-scored on the same five folds. A positive $\Delta$ means
 the model is worse without the group. HGB uses learning rate 0.2 with early stopping (faster than the tuned
-model, so its absolute RMSE is slightly worse); every variant uses identical settings. The FHVHV gradient-boosting
+model, so its absolute RMSE is slightly worse); every variant uses identical settings. This ablation was run
+with an earlier CV setting that purged the last 168 hours before each validation month; the main text uses no
+gap. Removing the gap changes the 5-fold mean RMSE by less than 0.001, so the ranking of groups is not affected. The FHVHV gradient-boosting
 ablation was stopped before it finished and is not shown.
 
 \input{tab_ablation}
