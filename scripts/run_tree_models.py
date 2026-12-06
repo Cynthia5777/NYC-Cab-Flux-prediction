@@ -394,10 +394,9 @@ def stage_cv(service: str, args) -> None:
         append_csv(summ_path, rec)
         log(f"[{service}] {name}: {METRIC}={rec[METRIC]:.4f} all={rec['rmse_all']:.4f} "
             f"busy={rec['rmse_busy']:.4f}  folds={[round(rec[f'f{i}'], 4) for i in range(1, 6)]}")
-        if residual:
-            res.predictions.to_parquet(PRED / f"{service}_{name}_cv.parquet", index=False)
-            for k, t in cv.breakdown(res).items():
-                t.to_csv(OUT / f"{service}_{name}_breakdown_{k}.csv")
+        res.predictions.to_parquet(PRED / f"{service}_{name}_cv.parquet", index=False)
+        for k, t in cv.breakdown(res).items():
+            t.to_csv(OUT / f"{service}_{name}_breakdown_{k}.csv")
         if kind == "xgb" and residual:
             meta = {"best_n": [m.best_n_ for m in res.fitted], "hit_cap": [bool(m.hit_cap_) for m in res.fitted],
                     "holdout_rmse": [m.holdout_rmse_ for m in res.fitted]}
