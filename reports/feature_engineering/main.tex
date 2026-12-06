@@ -73,6 +73,9 @@ near-zero errors would flatter every model.
 \item \textbf{RMSE (busy zones)}: zones with at least one pickup per hour on average in January to June 2023
 (76 zones for yellow, 253 for FHVHV). These are the zones a repositioning policy acts on.
 \end{itemize}
+The shared \code{evaluate()} routine also reports MAE, MASE, run time and memory, and can split errors by
+borough, time of day and demand level. For reference, the team's historical-mean baseline scores an RMSE of
+0.330 on yellow taxis and 0.281 on FHVHV.
 
 %=====================================================================
 \section{Data description}
@@ -90,6 +93,7 @@ Source & Content & Used for \\
 NYC TLC trip records, yellow & One row per trip: pickup/drop-off time, pickup/drop-off zone (\code{LocationID}), distance, fare & Target, lags, drop-offs, congestion \\
 NYC TLC trip records, FHVHV & Same for Uber/Lyft (\code{trip\_miles}) & Second target; cross-service features \\
 NYC TLC trip records, green & Boro taxis; may not accept street hails in Manhattan below E~96th/W~110th Street or at the airports & Panel built; a supplement only, not modelled (91\% zero cells, $-16\%$ in 2024) \\
+NYC TLC trip records, plain FHV & Traditional for-hire vehicles (black cars, liveries) & Not used: about 79\% of trips have no pickup zone \\
 TLC taxi-zone shapefile & 263 polygons (EPSG:2263) and the zone lookup & Zone metadata, centroids, area, neighbours, maps \\
 Open-Meteo hourly archive & Temperature, precipitation, snowfall, humidity, wind, WMO weather code at one point per borough plus EWR & Weather features \\
 Hand-curated calendar & US federal holidays, NYC school/government closures, holiday-eve periods, special events & Calendar features \\
@@ -98,6 +102,9 @@ Hand-curated calendar & US federal holidays, NYC school/government closures, hol
 \end{table}
 
 \subsection{Processed panels}
+
+The raw monthly files total about 13\,GB and stay out of the repository; the processed tables in
+\code{data/processed/} are about 140\,MB.
 
 The cleaned trips are aggregated into one dense panel per service: every one of the 263 zones $\times$ every one of
 the 17,544 hours of 2023--2024 is a row (4,614,072 rows), with columns \code{pickup\_hour}, \code{zone\_id}, \code{pickups}, \code{dropoffs},
@@ -146,10 +153,14 @@ month. Raw files contain a few mis-dated records; they would otherwise create is
 \item \textbf{Zero fill}: zone-hours with no trips become explicit zeros, so the panel is dense and every lag is
 well defined.
 \item \textbf{Yellow recording gap}: TLC yellow records for 2023-09-21 13:00 to 2023-09-25 00:00 are about 95\%
-empty for both vendors while FHVHV is normal. These 83 hours are a recording failure, not low demand.
+empty for both vendors while FHVHV is normal. These 83 hours are a recording failure, not low demand: airport pickups, which never stop in reality, fall from
+about 50 per hour to 0--5, and the drop and the recovery are both cliff-like on whole hours.
 Their targets are set to missing (excluded from training and scoring); features that would read a gap hour
 read the same hour one week earlier instead, and \code{imputed}$=1$ flags every such row.
-\item \textbf{Daylight saving time}: the spring-forward hour does not exist (0 trips) and is handled exactly like
+\item \textbf{Daylight saving time}: TLC timestamps are naive local time with no time-zone flag, so a trip
+stamped 1:30\,am on the fall-back night cannot be assigned to the first or the second 1:30, and an exact conversion
+to UTC is impossible. We therefore keep local clock time, which is also what demand follows, and repair the two
+artefacts per year instead. The spring-forward hour does not exist (0 trips) and is handled exactly like
 a gap. The fall-back hour contains two clock hours of trips; its pickups and drop-offs are halved so the double
 count does not leak into \code{lag\_24}, \code{lag\_168} or rolling features, and it is excluded as a target.
 \end{enumerate}
@@ -236,13 +247,17 @@ three hours in the previous four weeks, to carry the persistent anomaly.
 normal weekday.}
 Federal holidays remove most of the morning commute (yellow 7--9\,am demand falls to 43\% of a normal weekday,
 FHVHV 51\%), holiday-eve periods to 59\%/74\%, and partial closures (school or government only) to 89\%/87\%.
-\textit{Decision:} three separate holiday flags rather than one, because the three day types differ in size.
+\textit{Decision:} three separate holiday flags rather than one, because the three day types differ in size:
+\code{holiday\_federal} (18 days in 2023--2024), \code{holiday\_partial\_closure} (16: Columbus Day, Veterans Day,
+Election Day and weekday school closures for religious or cultural holidays) and \code{holiday\_eve\_period} (18:
+Thanksgiving eve, Black Friday, Christmas Eve, 26--30 December, New Year's Eve).
 
 \fig{fig05b_special_events}{Daily demand on special-event days relative to comparable normal days.}
 City-wide special events barely move total demand: UN General Assembly week 0.99 (yellow) and 1.00 (FHVHV),
 gridlock-alert days 1.05/1.06, large public events 0.96/1.01. Their effect is local and short, and there are
 few such days for a model to learn from.
-\textit{Decision:} keep \code{special\_events} as an optional group, outside the default set.
+\textit{Decision:} keep \code{special\_events} as an optional group, outside the default set. It holds
+\code{event\_un\_general\_assembly}, \code{event\_gridlock\_alert\_day} and \code{event\_large\_public}.
 
 \subsection{Spatial structure}
 \fig[0.9]{fig06_map}{Mean hourly pickups per zone, 2023. Grey: the six empty zones; Newark (EWR) omitted.}
@@ -274,7 +289,17 @@ Bad weather raises FHVHV demand (rain $+5.9\%$, snow $+9.8\%$ above the seasonal
 in Manhattan barely moves (rain $-0.9\%$); yellow supply may cap the response.
 \textit{Decision:} per-borough weather of the previous hour (\code{temp\_c}, \code{precip\_mm},
 \code{precip\_3h\_mm}, \code{snowfall\_cm}, \code{is\_snow}, \code{wind\_kmh}, \code{humidity},
-\code{weather\_type}). Per-borough series beat a single city series only marginally in CV (0.3143 to 0.3141).
+\code{weather\_type}). Weather is taken at six points (the five boroughs and Newark airport) rather than at Central Park
+alone. Temperature hardly differs across boroughs (1.3\,\textdegree C on average),
+but precipitation does: in the 29 September 2023 storm, the 10\,am hour had 20.2\,mm in the Bronx and 3.3\,mm
+on Staten Island, a factor of 6. \code{weather\_type} groups WMO weather codes into clear, cloudy, drizzle, rain
+and snow; linear models one-hot encode it and trees use it as a categorical, which is the ``one-hot encoded
+weather'' of the assignment. All weather features use only the previous hour.
+
+Per-borough weather improved CV RMSE only marginally (0.3143 to 0.3141, about 0.15\%), and removing the whole
+weather group barely changes RMSE (Appendix~\ref{app:ablation}). The reason is that lag features already absorb
+most of the weather effect: when rain raises demand in a zone, the rise already shows in the last hour's pickups,
+which the model sees. Weather adds information mainly at the onset of a storm.
 
 \subsection{Congestion and drop-offs}
 \fig{fig11_congestion}{Seasonal residual by decile of the congestion index \code{zone\_rel\_speed}.}
@@ -283,7 +308,8 @@ pickups are 14\% (yellow) and 11\% (FHVHV) above their seasonal level; when traf
 5\%), they are 22\%/13\% below.
 \textit{Decision:} \code{zone\_rel\_speed}, the log ratio of the zone's usual same-hour speed (median of six
 weeks) to last hour's speed, with sparse zones shrunk toward their borough. It improved CV RMSE from 0.3114 to
-0.3111.
+0.3111. Measuring speed per zone and against that zone's own usual speed is what makes it a congestion signal:
+a raw trip duration or a citywide speed would read a long airport trip or a quiet night as congestion.
 
 \fig{fig12_dropoffs}{Next-hour pickups against drop-offs in the previous hour.}
 Drop-offs bring both demand signals (people arrive somewhere busy) and supply (an empty car is now in the zone).
