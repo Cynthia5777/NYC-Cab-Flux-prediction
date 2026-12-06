@@ -27,7 +27,7 @@ fits can be checked against scikit-learn.
 
 Design matrix for linear models
 -------------------------------
-The shared feature set (``feature_columns()``, "feature v1") is written for any
+The shared feature set (``feature_columns()``) is written for any
 model. Some columns are exact linear combinations of others once the
 categoricals are one-hot encoded, which makes ``X'X`` singular and coefficients
 meaningless. :func:`linear_design` removes these *encodings* (no information is
