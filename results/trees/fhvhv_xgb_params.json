@@ -13,5 +13,28 @@
     "subsample_cv_rmse_excl_empty": 0.2368992,
     "subsample_best_config_rmse": 0.23687403144509775
   },
-  "xgb_selection_note": "tie at 0.2369 with the subsample-best config, which hit the 2000-tree cap in 4/5 folds; chose the converged one"
+  "xgb_selection_note": "tie at 0.2369 with the subsample-best config, which hit the 2000-tree cap in 4/5 folds; chose the converged one",
+  "xgb_cv": {
+    "best_n": [
+      2813,
+      3064,
+      3802,
+      2688,
+      3155
+    ],
+    "hit_cap": [
+      false,
+      false,
+      false,
+      false,
+      false
+    ],
+    "holdout_rmse": [
+      0.22803515242705974,
+      0.22004184579854622,
+      0.21985593264033887,
+      0.2289648213839047,
+      0.21898557217169876
+    ]
+  }
 }
