@@ -482,10 +482,11 @@ def stage_final(service: str, args) -> None:
     fold = cv.final_test_fold()
     cols = feature_columns()
     bp = best_params(service)
-    # Final XGBoost: fixed number of rounds = median of the full-data CV refits
-    # (the last two weeks of 2023 are holiday-heavy and would be a biased
-    # early-stopping holdout).
-    n_rounds = int(np.median(bp["xgb_cv"]["best_n"]))
+    # Final XGBoost: fixed number of rounds from the full-data CV (the last two
+    # weeks of 2023 are holiday-heavy and would be a biased early-stopping holdout).
+    # Rounds per target = mean early-stopping round over the 5 full-data CV folds.
+    summ = pd.read_csv(OUT / f"{service}_xgb_cv_summary.csv").set_index("model")
+    n_res, n_abs = (int(round(summ.loc[m, "best_n_mean"])) for m in ("xgb", "xgb_abs"))
     lin = json.loads((ROOT / "results" / "linear" / "meta.json").read_text())[service]["best_alpha"]
     num, cat = linear_design(cols)
     n_tr = int(cv.split_masks(df, fold)[0].sum())
@@ -498,9 +499,11 @@ def stage_final(service: str, args) -> None:
         ("lasso_1se", GramLasso(num, cat, alpha=lin["lasso_1se"]), num + cat),
         ("rf", RFFlux(**rfp, n_jobs=args.n_jobs), model_cols()),
         ("rf_abs", RFFlux(**rfp, residual=False, n_jobs=args.n_jobs), model_cols()),
-        ("xgb", XGBFlux(**bp["xgb"], n_rounds=n_rounds, n_jobs=args.n_jobs), model_cols()),
-        ("xgb_abs", XGBFlux(**bp["xgb"], residual=False, n_rounds=n_rounds, n_jobs=args.n_jobs), model_cols()),
+        ("xgb", XGBFlux(**bp["xgb"], n_rounds=n_res, n_jobs=args.n_jobs), model_cols()),
+        ("xgb_abs", XGBFlux(**bp["xgb"], residual=False, n_rounds=n_abs, n_jobs=args.n_jobs), model_cols()),
     ]
+    if args.final_models:
+        models = [t for t in models if t[0] in args.final_models]
     rows, preds = [], []
     for name, m, c in models:
         log(f"[{service}] final: {name}")
@@ -509,15 +512,35 @@ def stage_final(service: str, args) -> None:
         p = res.predictions[["ts", "zone_id", "pickups", "y", "yhat"]].copy()
         p["model"] = name
         preds.append(p)
-    pd.DataFrame(rows).to_csv(OUT / f"{service}_test2024.csv", index=False)
+    tag = "" if not args.final_models else "_" + "_".join(args.final_models)
+    pd.DataFrame(rows).to_csv(OUT / f"{service}_test2024{tag}.csv", index=False)
     P = pd.concat(preds, ignore_index=True)
     PRED.mkdir(parents=True, exist_ok=True)
-    P.to_parquet(PRED / f"{service}_test2024.parquet", index=False)
-    P = P[~P["zone_id"].isin(cv.EMPTY_ZONES)]
+    P.to_parquet(PRED / f"{service}_test2024{tag}.parquet", index=False)
+    if tag:     # partial run: the monthly table is built once all parts are merged
+        return
+    monthly_table(service, P)
+
+
+def monthly_table(service: str, P: pd.DataFrame) -> None:
+    P = P[~P["zone_id"].isin(cv.EMPTY_ZONES)].copy()
     P["month"] = P["ts"].dt.month
     P["err"] = P["yhat"] - P["y"]
     mb = P.groupby(["model", "month"])["err"].agg(mean_bias="mean", rmse=lambda e: np.sqrt(np.mean(e ** 2)))
     mb.reset_index().to_csv(OUT / f"{service}_test2024_monthly.csv", index=False)
+
+
+def stage_merge_final(service: str, args) -> None:
+    """Merge partial final-stage outputs (run with --final-models on several machines)."""
+    parts = sorted(OUT.glob(f"{service}_test2024_*.csv"))
+    parts = [p for p in parts if not p.name.endswith("_monthly.csv")]
+    tab = pd.concat([pd.read_csv(p) for p in parts], ignore_index=True).drop_duplicates("model", keep="last")
+    tab.to_csv(OUT / f"{service}_test2024.csv", index=False)
+    P = pd.concat([pd.read_parquet(PRED / (p.stem + ".parquet")) for p in parts], ignore_index=True)
+    P = P.drop_duplicates(["model", "ts", "zone_id"], keep="last")
+    P.to_parquet(PRED / f"{service}_test2024.parquet", index=False)
+    monthly_table(service, P)
+    log(f"[{service}] merged {len(parts)} final-stage parts: {sorted(tab['model'])}")
 
 
 # ---------------------------------------------------------------------------
@@ -703,7 +726,8 @@ def figures(services) -> None:
 # ---------------------------------------------------------------------------
 
 STAGES = {"sweep": stage_sweep, "search": stage_search, "rf": stage_rf, "cv": stage_cv,
-          "ablation": stage_ablation, "final": stage_final}
+          "ablation": stage_ablation, "final": stage_final,
+          "merge_final": stage_merge_final}
 
 
 def main() -> None:
@@ -719,6 +743,8 @@ def main() -> None:
                     help="maximum boosting rounds for full-data XGBoost (early stopping picks the number)")
     ap.add_argument("--ablation-lr", type=float, default=None,
                     help="XGBoost learning rate used in the ablation only (default: the tuned one)")
+    ap.add_argument("--final-models", nargs="*", default=None,
+                    help="final stage: only these models (outputs get a suffix; merge with --stage merge_final)")
     ap.add_argument("--skip", nargs="*", default=[], help="e.g. rf_abs to skip the absolute-target forest")
     ap.add_argument("--models", nargs="+", default=["xgb", "rf"], choices=["xgb", "rf"],
                     help="model families for the cv stage (lets XGBoost and RF run on different machines)")
