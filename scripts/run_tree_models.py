@@ -362,7 +362,8 @@ def rf_memory_safe(params: dict, n_rows: int, budget_gb: float) -> dict:
 def _models(service, args, df=None, residual=True, drop=(), n_rows=None):
     """Tuned XGBoost and RF (None for a family that has not been tuned yet)."""
     bp = best_params(service)
-    xgb = XGBFlux(**bp["xgb"], residual=residual, drop_features=drop, n_jobs=args.n_jobs) if "xgb" in bp else None
+    xgb = XGBFlux(**bp["xgb"], residual=residual, drop_features=drop, n_estimators=args.xgb_cap,
+                  n_jobs=args.n_jobs) if "xgb" in bp else None
     rf = None
     if "rf" in bp:
         rfp = rf_memory_safe(bp["rf"], n_rows or 2_000_000, args.rf_mem_gb)
@@ -694,6 +695,8 @@ def main() -> None:
     ap.add_argument("--n-jobs", type=int, default=-1)
     ap.add_argument("--rf-mem-gb", type=float, default=8.0, help="memory budget for one forest")
     ap.add_argument("--ablation-models", nargs="+", default=["xgb"], choices=["xgb", "rf"])
+    ap.add_argument("--xgb-cap", type=int, default=2000,
+                    help="maximum boosting rounds for full-data XGBoost (early stopping picks the number)")
     ap.add_argument("--ablation-lr", type=float, default=None,
                     help="XGBoost learning rate used in the ablation only (default: the tuned one)")
     ap.add_argument("--skip", nargs="*", default=[], help="e.g. rf_abs to skip the absolute-target forest")
