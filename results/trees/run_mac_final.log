@@ -1,0 +1,11 @@
+14:30:00 === final / fhvhv ===
+14:30:00   RF memory estimate 14.5 GB > 6.0 GB: min_samples_leaf -> 5
+14:30:00   RF memory estimate 8.7 GB > 6.0 GB: min_samples_leaf -> 8
+14:30:00 [fhvhv] final: seasonal_naive_lag168
+14:30:01 [fhvhv] final: same_hour_8wk_mean
+14:30:01 [fhvhv] final: historical_mean
+14:30:01 [fhvhv] final: ridge
+14:30:13 [fhvhv] final: lasso_1se
+14:30:23 [fhvhv] final: rf_abs
+14:41:52 [fhvhv] final: xgb_abs
+14:45:26 === final / fhvhv done in 15.4 min ===
