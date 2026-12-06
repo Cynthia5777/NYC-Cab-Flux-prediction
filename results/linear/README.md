@@ -76,23 +76,25 @@ hurts interpretation, not prediction.
 
 | model | solver | fit time (s) | training objective | val. RMSE excl. empty | note |
 |---|---|---|---|---|---|
-| ridge | gram + cholesky (ours) | 1.1 | 185093 | 0.3340 | Gram 1.1s + solve 1.7ms; 31-alpha path 103.3ms after Gram |
-| ridge | sklearn Ridge solver=auto | 15.9 | 457339 | 0.5329 |  |
-| ridge | sklearn Ridge solver=lsqr | 9.2 | 185207 | 0.3341 |  |
-| ridge | sklearn Ridge solver=sparse_cg | 16.7 | 457339 | 0.5329 |  |
-| ridge | sklearn Ridge solver=sag | 16.8 | 457339 | 0.5329 |  |
-| lasso | gram + coordinate descent (ours) | 4.3 | 0.0499561 | 0.3340 | Gram 1.1s + CD 3.24s (5000 sweeps) |
-| lasso | sklearn Lasso (default cd, max_iter=1000) | 184.2 | 0.0499663 | 0.3341 | n_iter=1000; Objective did not converge. You might want to increase the number of iteratio |
+| ridge | gram + cholesky (ours) | 1.0 | 185093 | 0.3340 | Gram 1.0s + solve 1.7ms; 31-alpha path 96.7ms after Gram |
+| ridge | sklearn Ridge solver=auto | 5.6 | 185189 | 0.3342 |  |
+| ridge | sklearn Ridge solver=lsqr | 7.3 | 185170 | 0.3343 |  |
+| ridge | sklearn Ridge solver=sparse_cg | 5.8 | 185189 | 0.3342 |  |
+| ridge | sklearn Ridge solver=sag | 5.9 | 185189 | 0.3342 |  |
+| lasso | gram + coordinate descent (ours) | 4.3 | 0.0499561 | 0.3340 | Gram 1.0s + CD 3.28s (5000 sweeps) |
+| lasso | sklearn Lasso (default cd, max_iter=1000) | 326.4 | 0.0499653 | 0.3341 | n_iter=1000; Objective did not converge. You might want to increase the number of iteratio |
 
 * Our Ridge: one pass to build the Gram matrix (~1 s: BLAS on the dense numeric block, sparse products on the one-hot
   block), then 1-2 ms per alpha; a 31-alpha path costs ~0.1 s after the Gram. It reaches the lowest objective.
-* scikit-learn's default `solver="auto"` (and `sparse_cg`, `sag`) stops at a far worse solution on this sparse,
-  rank-deficient design (objective x2.5, validation RMSE 0.53; x4.4 / 0.70 in an earlier run with a different
-  training window) without any warning. `lsqr` matches our solution
-  but needs ~9 s per alpha. `saga`, `cholesky` and `svd` do not support an intercept with sparse input.
+* scikit-learn's Ridge solvers (`auto`, `lsqr`, `sparse_cg`, `sag`) all reach the optimum (objective within 0.05%)
+  in 5.5-7.5 s per alpha. **Precision matters:** an earlier version of `make_preprocessor` produced float32 one-hot
+  columns; scikit-learn then solved in float32 and `auto` / `sparse_cg` / `sag` stopped far from the optimum without any
+  warning (objective x2.5, validation RMSE 0.53 instead of 0.33; a tighter `tol` made it worse, since float32 cannot reach it).
+  The preprocessor now outputs float64. Our Gram solvers always accumulate in float64.
+  `saga`, `cholesky` and `svd` do not support an intercept with sparse input.
 * Our Lasso: coordinate descent on the 325 x 325 Gram matrix (cost per sweep independent of n), warm-started along the path.
   scikit-learn's `Lasso` runs coordinate descent over the 1.8 M rows and hits its 1000-iteration cap without converging
-  after ~3 minutes for a single alpha.
+  after 3-5 minutes for a single alpha.
 * Correctness check: on a one-month sample our Ridge matches `Ridge(solver="lsqr", tol=1e-10)` and our Lasso satisfies the
   KKT conditions to 1e-7 (alpha = 1e-3) and matches scikit-learn's coefficients where scikit-learn converges.
 
