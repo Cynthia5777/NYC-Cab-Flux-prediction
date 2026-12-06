@@ -1,4 +1,4 @@
-"""Random forest and XGBoost on the 2023 CV folds (feature set v2, 39 columns), yellow and FHVHV.
+"""Random forest and XGBoost on the 2023 CV folds (feature set v1 = the 39-column default after PR 10), yellow and FHVHV.
 
 Stages (run in this order; each one is resumable: finished configurations are
 read back from its CSV and skipped):
@@ -15,7 +15,8 @@ read back from its CSV and skipped):
               and absolute target (comparison); error breakdowns; feature
               importance (gain / impurity and grouped permutation) on fold 5.
     ablation  Drop one feature group at a time, full-data 5-fold CV (XGBoost;
-              add RF with --ablation-models xgb rf).
+              add RF with --ablation-models xgb rf). --ablation-lr 0.1 runs it
+              with a larger learning rate (relative deltas only, ~4x faster).
     final     Train on all of 2023, score 2024 once: baselines, Ridge, Lasso,
               RF, XGBoost; monthly mean-bias plot.
 
@@ -443,8 +444,13 @@ def stage_ablation(service: str, args) -> None:
             drop = () if g == "(none)" else tuple(FEATURE_GROUPS[g])
             xgb, rf = _models(service, args, drop=drop, n_rows=n5)
             m = xgb if kind == "xgb" else rf
+            if kind == "xgb" and args.ablation_lr:
+                # Ablation compares relative CV changes, which are insensitive to the
+                # learning rate; a larger rate (with early stopping) is ~4x faster.
+                m.set_params(learning_rate=args.ablation_lr)
             res = run_cv(m, df, model_cols(), keep=False)
-            rec = cv_record(res, key=key, model=kind, dropped_group=g)
+            rec = cv_record(res, key=key, model=kind, dropped_group=g,
+                            learning_rate=m.get_params().get("learning_rate", np.nan))
             append_csv(path, rec)
             seen.add(key)
             log(f"[{service}] ablation {kind} -{g}: {METRIC}={rec[METRIC]:.4f} ({rec['fit_s']:.0f}s)")
@@ -674,6 +680,8 @@ def main() -> None:
     ap.add_argument("--n-jobs", type=int, default=-1)
     ap.add_argument("--rf-mem-gb", type=float, default=8.0, help="memory budget for one forest")
     ap.add_argument("--ablation-models", nargs="+", default=["xgb"], choices=["xgb", "rf"])
+    ap.add_argument("--ablation-lr", type=float, default=None,
+                    help="XGBoost learning rate used in the ablation only (default: the tuned one)")
     ap.add_argument("--skip", nargs="*", default=[], help="e.g. rf_abs to skip the absolute-target forest")
     ap.add_argument("--models", nargs="+", default=["xgb", "rf"], choices=["xgb", "rf"],
                     help="model families for the cv stage (lets XGBoost and RF run on different machines)")
