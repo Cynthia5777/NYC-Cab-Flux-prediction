@@ -1,7 +1,8 @@
 """Where do the tree models beat (or lose to) Ridge? Error slices on the 2023 CV folds.
 
-Uses the out-of-fold CV predictions written by ``run_tree_models.py --stage cv``
-(results/trees/predictions/{service}_{xgb,rf}_cv.parquet) and refits Ridge
+Uses the out-of-fold CV predictions of the main (absolute-target) models written
+by ``run_tree_models.py --stage cv`` (results/trees/predictions/{service}_{xgb,rf}_abs_cv.parquet),
+or with ``--source test2024`` the 2024 predictions of the final stage, and refits Ridge
 (tuned alpha from results/linear/meta.json) and the same-hour baseline on the
 same folds. All slices exclude the six empty zones. Slices target the places
 where the linear model is weakest:
@@ -14,7 +15,7 @@ where the linear model is weakest:
 * unusually busy hours: city-wide top 5% hours and zone-level surges.
 
 Writes results/trees/{service}_error_slices.csv and
-results/trees/figures/{service}_error_slices.png. Never loads 2024.
+results/trees/figures/{service}_error_slices.png (``*_test2024`` for the test year).
 """
 
 from __future__ import annotations
@@ -55,8 +56,15 @@ def hour_block(h: pd.Series) -> pd.Series:
     return out
 
 
-def predictions(service: str) -> pd.DataFrame:
+def predictions(service: str, source: str = "cv") -> pd.DataFrame:
     df = build_features(service)
+    if source == "test2024":
+        # 2024 predictions of every model, written once by run_tree_models.py --stage final
+        P = pd.read_parquet(OUT / "predictions" / f"{service}_test2024.parquet")
+        P = P[P["model"].isin(["same_hour_8wk_mean", "ridge", "rf_abs", "xgb_abs"])]
+        P["model"] = P["model"].str.replace("_abs", "", regex=False)
+        P = P.merge(df[["ts", "zone_id", "borough"]], on=["ts", "zone_id"], how="left")
+        return _annotate(P, df)
     df = df[df["ts"] < pd.Timestamp("2024-01-01")].reset_index(drop=True)
     cols = feature_columns()
     num, cat = linear_design(cols)
@@ -66,11 +74,15 @@ def predictions(service: str) -> pd.DataFrame:
                        ("ridge", GramRidge(num, cat, alpha=alpha), num + cat)]:
         r = cv.evaluate(m, df, c, name=name, verbose=False, score_train=False)
         frames.append(r.predictions.assign(model=name))
-    for name in ("xgb", "rf"):
-        p = OUT / "predictions" / f"{service}_{name}_cv.parquet"
+    for name in ("xgb", "rf"):   # main models: absolute target
+        p = OUT / "predictions" / f"{service}_{name}_abs_cv.parquet"
         if p.exists():
             frames.append(pd.read_parquet(p).assign(model=name))
     P = pd.concat(frames, ignore_index=True)
+    return _annotate(P, df)
+
+
+def _annotate(P: pd.DataFrame, df: pd.DataFrame) -> pd.DataFrame:
     keys = df[["ts", "zone_id", "holiday_federal", "holiday_partial_closure", "holiday_eve_period"]]
     P = P.merge(keys, on=["ts", "zone_id"], how="left")
     P = P[~P["zone_id"].isin(cv.EMPTY_ZONES)].copy()
@@ -100,7 +112,7 @@ def slices(P: pd.DataFrame) -> pd.DataFrame:
     return pd.concat(out, ignore_index=True)
 
 
-def figure(service: str, S: pd.DataFrame) -> None:
+def figure(service: str, S: pd.DataFrame, source: str = "cv") -> None:
     import matplotlib
     matplotlib.use("Agg")
     import matplotlib.pyplot as plt
@@ -125,20 +137,23 @@ def figure(service: str, S: pd.DataFrame) -> None:
             ax.spines[s].set_visible(False)
         ax.invert_yaxis()
     axes[0].legend(frameon=False)
-    fig.suptitle(f"{service}: tree models vs Ridge by slice (CV Jul–Nov 2023, excl. empty zones; < 0 = tree better)")
+    period = "CV Jul–Nov 2023" if source == "cv" else "test 2024"
+    fig.suptitle(f"{service}: tree models vs Ridge by slice ({period}, excl. empty zones; < 0 = tree better)")
     fig.tight_layout()
-    fig.savefig(FIG / f"{service}_error_slices.png", dpi=150)
+    fig.savefig(FIG / f"{service}_error_slices{'' if source == 'cv' else '_test2024'}.png", dpi=150)
     plt.close(fig)
 
 
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--services", nargs="+", default=["yellow", "fhvhv"])
+    ap.add_argument("--source", choices=["cv", "test2024"], default="cv")
     args = ap.parse_args()
     for s in args.services:
-        S = slices(predictions(s))
-        S.to_csv(OUT / f"{s}_error_slices.csv", index=False)
-        figure(s, S)
+        S = slices(predictions(s, args.source))
+        suffix = "" if args.source == "cv" else "_test2024"
+        S.to_csv(OUT / f"{s}_error_slices{suffix}.csv", index=False)
+        figure(s, S, args.source)
         print(S[S["slice_type"] == "all"].to_string(index=False))
 
 
