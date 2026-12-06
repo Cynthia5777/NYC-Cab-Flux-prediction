@@ -524,6 +524,12 @@ def stage_final(service: str, args) -> None:
 # Figures
 # ---------------------------------------------------------------------------
 
+def _fmt(v) -> str:
+    """Compact tick label for a hyperparameter value (5000.0 -> 5000, 0.33 -> 0.33)."""
+    v = float(v)
+    return str(int(v)) if v.is_integer() else f"{v:g}"
+
+
 def _style(ax):
     for s in ("top", "right"):
         ax.spines[s].set_visible(False)
@@ -552,7 +558,7 @@ def figures(services) -> None:
                 fcols = [f"f{i}" for i in range(1, 6)]
                 b_f = d[d["key"] == cfg_key(XGB_BASE)][fcols].to_numpy()[0]
                 delta = dd[fcols].to_numpy() - b_f
-                ax.errorbar(dd["value"].astype(str), delta.mean(1) * 1000, yerr=delta.std(1) * 1000,
+                ax.errorbar([_fmt(v) for v in dd["value"]], delta.mean(1) * 1000, yerr=delta.std(1) * 1000,
                             color=SERVICE_COLORS[s], marker="o", ms=5, lw=2, capsize=3, label=s)
             ax.axhline(0, color="#9aa0a6", lw=1)
             ax.set_title(param, fontsize=11)
@@ -574,7 +580,7 @@ def figures(services) -> None:
                 b = d[d["key"] == cfg_key(RF_BASE)][METRIC]
                 dd = d[d["param"] == param].sort_values("value")
                 if len(b):
-                    ax.plot(dd["value"].astype(str), (dd[METRIC] - b.iloc[0]) * 1000, marker="o",
+                    ax.plot([_fmt(v) for v in dd["value"]], (dd[METRIC] - b.iloc[0]) * 1000, marker="o",
                             color=SERVICE_COLORS[s], lw=2, label=s)
             ax.axhline(0, color="#9aa0a6", lw=1)
             ax.set_title(param, fontsize=11)
@@ -619,20 +625,34 @@ def figures(services) -> None:
             continue
         a = pd.read_csv(path)
         fig, ax = plt.subplots(figsize=(7.5, 4.2))
-        for k, (kind, d) in enumerate(a.groupby("model")):
+        kinds = list(a["model"].unique())
+        h = 0.6 / len(kinds)
+        order = None
+        fcols = [f"f{i}" for i in range(1, 6)]
+        for k, kind in enumerate(kinds):
+            d = a[a["model"] == kind]
             full = d[d["dropped_group"] == "(none)"]
             if not len(full):
                 continue
             d = d[d["dropped_group"] != "(none)"].copy()
+            per_fold = (d[fcols].to_numpy() - full[fcols].to_numpy()) * 1000
             d["delta"] = (d[METRIC] - full[METRIC].iloc[0]) * 1000
-            d = d.sort_values("delta")
-            y = np.arange(len(d)) + k * 0.4
-            ax.barh(y, d["delta"], height=0.38, color=MODEL_COLORS.get(kind, "#257de0"), label=kind)
-            ax.set_yticks(np.arange(len(d)))
-            ax.set_yticklabels(d["dropped_group"])
+            d["lo"], d["hi"] = per_fold.min(1), per_fold.max(1)
+            if order is None:
+                order = d.sort_values("delta", ascending=False)["dropped_group"].tolist()
+            d = d.set_index("dropped_group").loc[order]
+            y = np.arange(len(d)) + (k - (len(kinds) - 1) / 2) * h
+            ax.barh(y, d["delta"], height=h * 0.9, color=MODEL_COLORS.get(kind, "#257de0"), label=kind)
+            ax.errorbar(d["delta"], y, xerr=[d["delta"] - d["lo"], d["hi"] - d["delta"]], fmt="none",
+                        ecolor="#5f6368", lw=1, capsize=2)
+        ax.set_yticks(np.arange(len(order)))
+        ax.set_yticklabels(order)
+        ax.invert_yaxis()
         ax.axvline(0, color="#9aa0a6", lw=1)
-        ax.set_xlabel("Δ CV RMSE when the group is dropped (×10⁻³, excl. empty zones)")
-        ax.set_title(f"{s}: feature-group ablation (full data, 5 folds)")
+        ax.set_xlabel("Δ CV RMSE when the group is dropped (×10⁻³, excl. empty zones; bars = fold range)")
+        lr = a["learning_rate"].dropna().unique() if "learning_rate" in a else []
+        lr_txt = f", learning rate {lr[0]:g}" if len(lr) == 1 else ""
+        ax.set_title(f"{s}: feature-group ablation (XGBoost, full data, 5 folds{lr_txt})")
         ax.legend(frameon=False)
         _style(ax)
         fig.tight_layout()
