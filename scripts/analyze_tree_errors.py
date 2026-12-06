@@ -124,6 +124,8 @@ def figure(service: str, S: pd.DataFrame, source: str = "cv") -> None:
                              gridspec_kw={"width_ratios": [2.2, 1, 1, 1]})
     for ax, kind in zip(axes, kinds):
         w = W.loc[kind]
+        if kind == "demand_level":
+            w = w.reindex([d for d in cv.DEMAND_LABELS if d in w.index])
         y = np.arange(len(w))
         for k, m in enumerate(models):
             ax.barh(y + (k - 0.5) * 0.38, (w[m] - w["ridge"]) * 1000, height=0.36,
