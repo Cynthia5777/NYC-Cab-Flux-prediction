@@ -131,5 +131,17 @@ Features: `level_8wk` = L; `dev_lag1/24/168` = lag - L; `nbr_anom_3h`; `nbr_tren
 significant for a service was dropped (yellow `anom_3h`, p = 0.77; FHVHV `holiday_federal`, p = 0.19).
 `interpretable_<service>_ols.csv` holds OLS coefficients (per sd and raw), clustered SE, t, p and VIF (fit on fold-5
 training rows, Jan-Oct 2023); `interpretable_<service>_coef_folds.csv` the coefficient in each fold;
-`interpretable_<service>_cv.csv` the fold scores. The raw coefficient of `level_8wk` is 1.00 for both services:
+`interpretable_<service>_cv.csv` the fold scores; `interpretable_<service>_fit.csv` the R^2.
+
+| R^2 | yellow | FHVHV |
+|---|---|---|
+| OLS, training (fold-5 rows, all zones) | 0.959 | 0.972 |
+| within-zone, training | 0.732 | 0.862 |
+| CV validation, excl. empty zones (5-fold mean) | 0.957 | 0.965 |
+| within-zone, CV validation | 0.720 | 0.853 |
+
+Ordinary R^2 is dominated by differences between zones (a busy zone vs. an empty one), so it is close to 1 for
+every model and hardly separates them (seasonal naive 0.92, historical mean 0.956, full Ridge 0.957 for yellow).
+The within-zone R^2 (sum of squares around each zone's own mean in the denominator) measures how much of each zone's
+variation over time is explained. The raw coefficient of `level_8wk` is 1.00 for both services:
 a change in the normal level passes one-for-one into the forecast.
