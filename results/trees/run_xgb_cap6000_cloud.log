@@ -1,0 +1,10 @@
+16:53:57 === cv / yellow ===
+16:53:58 [yellow] full CV xgb ...
+17:55:27 [yellow] xgb: rmse_excl_empty=0.3078 all=0.3043 busy=0.3654  folds=[0.2988, 0.303, 0.3176, 0.3076, 0.3119]
+17:55:27 [yellow] full CV xgb_abs ...
+19:00:13 [yellow] xgb_abs: rmse_excl_empty=0.3068 all=0.3033 busy=0.3629  folds=[0.2975, 0.3027, 0.316, 0.3073, 0.3107]
+19:00:13 [yellow] importance: fitting xgb on fold 5
+19:24:16 === cv / yellow done in 150.3 min ===
+19:24:16 === cv / fhvhv ===
+19:24:23   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+19:24:23 === cv / fhvhv done in 0.1 min ===
