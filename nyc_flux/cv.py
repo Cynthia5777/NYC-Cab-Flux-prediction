@@ -190,8 +190,14 @@ def _clone(model):
 
 def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold] | None = None,
              name: str | None = None, track_memory: bool = False, keep_models: bool = False,
-             verbose: bool = True) -> CVResult:
+             verbose: bool = True, train_rows: np.ndarray | None = None,
+             score_train: bool = True) -> CVResult:
     """Fit ``model`` on each fold's training rows and score the validation month.
+
+    ``train_rows`` (optional boolean mask over ``df``) restricts the rows a
+    model may be *trained* on, e.g. a fixed stratified subsample used only for
+    hyperparameter search; validation months are always scored in full.
+    ``score_train=False`` skips the (slow for large ensembles) in-sample score.
 
     Rows are used (for training and scoring) only if the target and
     ``lag_168`` are both observed and the hour is not a DST artefact. This drops
@@ -212,6 +218,8 @@ def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold]
     for fold in folds:
         tr, va = split_masks(df, fold)
         tr, va = tr & ok, va & ok
+        if train_rows is not None:
+            tr = tr & np.asarray(train_rows, dtype=bool)
         X_tr, y_tr = df.loc[tr, feature_cols], df.loc[tr, TARGET].to_numpy()
         X_va, y_va = df.loc[va, feature_cols], df.loc[va, TARGET].to_numpy()
         naive_tr = df.loc[tr, SEASONAL_COL].to_numpy()
@@ -230,11 +238,11 @@ def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold]
         t0 = time.perf_counter()
         yhat = np.asarray(m.predict(X_va), dtype="float64")
         pred_s = time.perf_counter() - t0
-        yhat_tr = np.asarray(m.predict(X_tr), dtype="float64")
+        yhat_tr = np.asarray(m.predict(X_tr), dtype="float64") if score_train else np.full(len(y_tr), np.nan)
 
         mase_scale = _mae(y_tr, naive_tr)
         met = point_metrics(y_va, yhat, naive_va, mase_scale)
-        met_tr = point_metrics(y_tr, yhat_tr)
+        met_tr = point_metrics(y_tr, yhat_tr) if score_train else {"rmse": np.nan, "mae": np.nan}
         row = {"fold": fold.name, "val_month": f"{fold.val_start:%Y-%m}", "n_train": int(tr.sum()),
                **met, "train_rmse": met_tr["rmse"], "train_mae": met_tr["mae"],
                "fit_s": fit_s, "predict_s": pred_s}

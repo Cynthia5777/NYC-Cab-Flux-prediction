@@ -4,3 +4,4 @@ __pycache__/
 .ipynb_checkpoints/
 .venv/
 data/features/
+results/trees/predictions/
