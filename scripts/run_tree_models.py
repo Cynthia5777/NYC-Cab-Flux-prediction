@@ -81,6 +81,7 @@ RF_SWEEP = {
     "min_samples_leaf": [1, 3, 10, 30, 100],
     "max_samples": [0.1, 0.25, 0.5, 0.8, 1.0],
 }
+RF_TOL = 5e-4  # RMSE tolerance for preferring a cheaper forest setting
 RF_PLATEAU_KS = [10, 25, 50, 100, 150, 200, 300, 400, 500]
 
 
@@ -277,7 +278,11 @@ def stage_rf(service: str, args) -> None:
     best = dict(RF_BASE)
     for param in RF_SWEEP:
         d = s[s["param"] == param]
-        best[param] = float(d.loc[d[METRIC].idxmin(), "value"])
+        # Cheapest value within RF_TOL of the best one (the forest's cost grows with
+        # max_features and max_samples and falls with min_samples_leaf); the
+        # differences inside the tolerance are far below the fold-to-fold noise.
+        ok = d[d[METRIC] <= d[METRIC].min() + RF_TOL]
+        best[param] = float(ok["value"].max() if param == "min_samples_leaf" else ok["value"].min())
     best["min_samples_leaf"] = int(best["min_samples_leaf"])
 
     # n_estimators plateau: one 500-tree forest per fold, scored with the first k trees.
