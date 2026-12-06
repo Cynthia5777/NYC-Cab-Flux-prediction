@@ -1,0 +1,17 @@
+{
+  "xgb": {
+    "learning_rate": 0.034679478908684426,
+    "max_depth": 7,
+    "min_child_weight": 47.683618486697334,
+    "subsample": 0.8280422115299062,
+    "colsample_bytree": 0.5003137326218292,
+    "reg_lambda": 25.404524913875512,
+    "reg_alpha": 3.2770194032920377,
+    "gamma": 0.1362628684847776
+  },
+  "xgb_info": {
+    "subsample_cv_rmse_excl_empty": 0.2368992,
+    "subsample_best_config_rmse": 0.23687403144509775
+  },
+  "xgb_selection_note": "tie at 0.2369 with the subsample-best config, which hit the 2000-tree cap in 4/5 folds; chose the converged one"
+}

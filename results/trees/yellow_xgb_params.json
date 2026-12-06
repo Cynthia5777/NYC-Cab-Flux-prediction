@@ -1,0 +1,16 @@
+{
+  "xgb": {
+    "learning_rate": 0.04715107671615454,
+    "max_depth": 5,
+    "min_child_weight": 7.872544727344487,
+    "subsample": 0.5788486793813434,
+    "colsample_bytree": 0.6768828372312192,
+    "reg_lambda": 0.2124508139631558,
+    "reg_alpha": 4.32532160742175,
+    "gamma": 0.15488762810978507
+  },
+  "xgb_info": {
+    "subsample_cv_rmse_excl_empty": 0.31372265551793765
+  },
+  "xgb_selection_note": "best of the random search on the 20% subsample"
+}
