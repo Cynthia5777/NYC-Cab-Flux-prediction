@@ -116,7 +116,7 @@ FEATURE_GROUPS: dict[str, list[str]] = {
     "special_events": list(SPECIAL_EVENT_COLUMNS),
     "lags": [f"lag_{k}" for k in LAGS],
     "rolling": ["roll_mean_3", "roll_mean_24", "trend_3_24", "anom_3h", "same_hour_8wk_mean"],
-    "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3"],
+    "neighbors": ["nbr_lag_1", "nbr_wlag_1", "nbr_roll_mean_3", "nbr_anom_3h"],
     "weather": ["temp_c", "precip_mm", "precip_3h_mm", "snowfall_cm", "is_snow", "wind_kmh", "humidity",
                 "weather_type"],
     "dropoffs": ["drop_lag_1", "drop_sum_3"],
@@ -440,7 +440,7 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     if cross_with == "default":
         cross_with = DEFAULT_CROSS[service]
     tag = f"{service}__x_{cross_with}" if cross_with else service
-    cache_path = CACHE_DIR / f"{tag}__v6.parquet"  # suffix: feature-table version (bump when columns change)
+    cache_path = CACHE_DIR / f"{tag}__v7.parquet"  # suffix: feature-table version (bump when columns change)
     if cache and cache_path.exists() and not refresh:
         df = pd.read_parquet(cache_path)
         df["borough"] = df["borough"].astype("category")
@@ -514,6 +514,14 @@ def build_features(service: str = "yellow", cross_with: str | None = "default",
     cols["nbr_lag_1"] = _long(_log1p(_neighbor_avg(lag1, a_mean)))
     cols["nbr_wlag_1"] = _long(_log1p(_neighbor_avg(lag1, a_dist)))
     cols["nbr_roll_mean_3"] = _long(_log1p(_neighbor_avg(r3, a_mean)))
+    # Neighbours' mean of anom_3h: a demand shock shared by the surrounding area (rain, an event,
+    # a transit outage). Averaged over neighbours that have a value (anom_3h is NaN in the first weeks).
+    # Improved 5-fold CV RMSE on every fold for Ridge and HistGradientBoosting, yellow and FHVHV.
+    anom = cols["anom_3h"].reshape(len(hours), n_z)
+    with np.errstate(invalid="ignore", divide="ignore"):
+        nb_sum = np.nan_to_num(anom) @ a_mean.T
+        nb_w = (~np.isnan(anom)).astype("float64") @ a_mean.T
+        cols["nbr_anom_3h"] = np.where(nb_w > 0, nb_sum / nb_w, np.nan).reshape(-1)
 
     # --- weather observed in the previous hour, per borough -----------------
     for name, arr in _weather_by_zone(data_dir, hours, zones.loc[zone_ids, "borough"]).items():
@@ -570,6 +578,10 @@ def make_preprocessor(numeric: list[str], categorical: list[str] | None = None, 
         num_steps.append(("scale", StandardScaler()))
     transformers = [("num", Pipeline(num_steps), list(numeric))]
     if categorical:
+        # float64, not float32: scikit-learn's sparse Ridge solvers run in the input
+        # precision, and in float32 they stop far from the optimum on this
+        # rank-deficient design (validation RMSE 0.51 instead of 0.31 on fold 1).
         transformers.append(("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=True,
-                                                  dtype=np.float32), list(categorical)))
+                                                  dtype=np.float64), list(categorical)))
+    # The float32 numeric block is upcast to float64 when the blocks are stacked.
     return ColumnTransformer(transformers, sparse_threshold=0.3)

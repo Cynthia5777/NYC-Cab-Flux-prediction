@@ -7,19 +7,19 @@ Folds follow the project brief (expanding window over 2023):
     ...
     fold 5: train Jan-Oct  -> validate Nov
 
-and the final test trains on all of 2023 and scores 2024.
+and the final test trains on all of 2023 (no purge gap) and scores 2024.
 
-Two buffers keep the evaluation honest:
+Buffers:
 
 * ``warmup_hours`` (default 168): the first week of 2023 is dropped from
   training because ``lag_168`` (and the same-hour means) do not exist yet.
-* ``gap_hours`` (default 168): the last week before each validation month is
-  removed from the *training* set (purging). The longest lag is 168 h, so
-  without the gap the final training targets would reappear as lag features
-  of the first validation rows. This is not leakage in the strict sense (that
-  information is genuinely available at forecast time), but purging makes
-  the validation score a slightly conservative, cleaner estimate. Set it to 0
-  to train right up to the validation month.
+* ``gap_hours`` (default 0): optional purge of the last hours before each
+  validation month from the *training* set. Not needed here: the target is the
+  next hour only, so training targets never overlap validation targets, and
+  the last training targets reappearing as lags of the first validation rows is
+  information genuinely available at forecast time. With no gap the folds match
+  the brief's table exactly and the final model (trained on all of 2023) is set
+  up the same way. Purging one week changed the 5-fold mean RMSE by < 0.001.
 
 Scores are reported on three zone scopes: all 263 zones (``rmse``, ``mae``),
 without the six empty zones :data:`EMPTY_ZONES` (``*_excl_empty``, the main
@@ -89,7 +89,7 @@ class Fold:
 
 
 def make_folds(year: int = 2023, first_val_month: int = 7, last_val_month: int = 11,
-               gap_hours: int = 168, warmup_hours: int = 168) -> list[Fold]:
+               gap_hours: int = 0, warmup_hours: int = 168) -> list[Fold]:
     """Expanding-window monthly folds (defaults reproduce the brief's 5 folds)."""
     start = pd.Timestamp(year=year, month=1, day=1) + pd.Timedelta(hours=warmup_hours)
     folds = []
@@ -101,8 +101,14 @@ def make_folds(year: int = 2023, first_val_month: int = 7, last_val_month: int =
 
 
 def final_test_fold(train_year: int = 2023, test_year: int = 2024,
-                    gap_hours: int = 168, warmup_hours: int = 168) -> Fold:
-    """Train on the whole of ``train_year`` and test on the whole of ``test_year``."""
+                    gap_hours: int = 0, warmup_hours: int = 168) -> Fold:
+    """Train on the whole of ``train_year`` and test on the whole of ``test_year``.
+
+    No purge gap by default: every hour of ``train_year`` is genuinely known
+    before ``test_year`` starts, and late December holds most of the holiday
+    days of the year (e.g. ``holiday_eve_period``: Dec 24, 26-31), which the
+    CV training windows never contain.
+    """
     start = pd.Timestamp(year=train_year, month=1, day=1) + pd.Timedelta(hours=warmup_hours)
     ts = pd.Timestamp(year=test_year, month=1, day=1)
     return Fold("test", start, ts - pd.Timedelta(hours=gap_hours), ts,

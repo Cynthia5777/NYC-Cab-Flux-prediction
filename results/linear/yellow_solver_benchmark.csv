@@ -1,0 +1,8 @@
+model,solver,alpha,fit_s,objective,val_rmse_excl_empty,note
+ridge,gram + cholesky (ours),0.001,1.0080578689999697,185093.4713039092,0.33404859553976285,Gram 1.0s + solve 1.7ms; 31-alpha path 96.7ms after Gram
+ridge,sklearn Ridge solver=auto,0.001,5.56017348499995,185189.11778937542,0.33420871328315027,
+ridge,sklearn Ridge solver=lsqr,0.001,7.295271581000009,185170.39556440365,0.33425061355800045,
+ridge,sklearn Ridge solver=sparse_cg,0.001,5.808080495000013,185189.11778937542,0.33420871328315027,
+ridge,sklearn Ridge solver=sag,0.001,5.864477584999975,185189.11778937542,0.33420871328315027,
+lasso,gram + coordinate descent (ours),1e-08,4.285875939999983,0.04995611645364286,0.33404912514251384,Gram 1.0s + CD 3.28s (5000 sweeps)
+lasso,"sklearn Lasso (default cd, max_iter=1000)",1e-08,326.41671071499997,0.049965306792717434,0.3341072525775937,"n_iter=1000; Objective did not converge. You might want to increase the number of iterations, check the"

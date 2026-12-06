@@ -1,0 +1,21 @@
+\begin{table}[H]\centering\small
+\caption{Feature-group ablation, 5-fold CV, RMSE excluding empty zones. First row: RMSE with every default group. Other rows: change in RMSE when the group is removed (positive = the group helps), and in brackets the number of folds (of 5) that got worse.}
+\label{tab:ablation}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+ & \multicolumn{2}{c}{Yellow} & FHVHV \\ \cmidrule(lr){2-3}\cmidrule(l){4-4}
+Group removed & Ridge & HGB & Ridge \\
+\midrule
+None (all default groups) & 0.3273 & 0.3136 & 0.2493 \\ \midrule
+Zone & +0.0007 (5) & +0.0009 (5) & +0.0011 (5) \\
+Calendar & +0.0005 (5) & +0.0023 (5) & +0.0031 (5) \\
+Holidays & +0.0000 (3) & +0.0014 (5) & +0.0000 (2) \\
+Lags & +0.0068 (5) & +0.0037 (5) & +0.0082 (5) \\
+Rolling & +0.0192 (5) & +0.0030 (5) & +0.0151 (5) \\
+Neighbors & +0.0018 (5) & +0.0015 (5) & +0.0026 (5) \\
+Weather & -0.0001 (2) & -0.0005 (2) & +0.0000 (2) \\
+Dropoffs & +0.0004 (5) & +0.0013 (5) & +0.0009 (5) \\
+Congestion & +0.0008 (4) & +0.0010 (5) & +0.0006 (5) \\
+\bottomrule
+\end{tabular}
+\end{table}
