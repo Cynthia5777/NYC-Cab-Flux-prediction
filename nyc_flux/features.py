@@ -549,6 +549,10 @@ def make_preprocessor(numeric: list[str], categorical: list[str] | None = None, 
         num_steps.append(("scale", StandardScaler()))
     transformers = [("num", Pipeline(num_steps), list(numeric))]
     if categorical:
+        # float64, not float32: scikit-learn's sparse Ridge solvers run in the input
+        # precision, and in float32 they stop far from the optimum on this
+        # rank-deficient design (validation RMSE 0.51 instead of 0.31 on fold 1).
         transformers.append(("cat", OneHotEncoder(handle_unknown="ignore", sparse_output=True,
-                                                  dtype=np.float32), list(categorical)))
+                                                  dtype=np.float64), list(categorical)))
+    # The float32 numeric block is upcast to float64 when the blocks are stacked.
     return ColumnTransformer(transformers, sparse_threshold=0.3)
