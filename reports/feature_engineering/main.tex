@@ -1,0 +1,524 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{microtype}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{multirow}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{float}
+\usepackage{caption}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage{fancyvrb}
+
+\definecolor{ink}{HTML}{191919}
+\definecolor{accent}{HTML}{257de0}
+\captionsetup{font=small,labelfont=bf}
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\emergencystretch}{3em}
+\graphicspath{{figs/}}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+\newcommand{\code}[1]{\texttt{\small #1}}
+\newcommand{\fig}[3][0.98]{\begin{figure}[H]\centering\includegraphics[width=#1\linewidth]{#2}\caption{#3}\label{fig:#2}\end{figure}}
+
+\title{\textbf{Zone-Level Hourly Demand Forecasting and Vehicle Repositioning for New York City Taxis}}
+\author{IEOR 4525 Project Team}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent We forecast $y=\log(1+\text{pickups})$ for each of the 263 NYC taxi zones one hour ahead, separately for
+yellow taxis and high-volume for-hire vehicles (FHVHV, i.e.\ Uber and Lyft). This report documents everything that
+happens before a model is chosen: the raw data and how they were cleaned into a dense zone$\times$hour panel, a
+data-quality audit, an exploratory analysis whose findings each motivate a feature, the feature table (39 model inputs),
+and checks of that feature set: targeted cross-validation (CV) experiments, a test of neighbour definitions, and a
+2023$\to$2024 drift analysis. A preliminary feature-group ablation is in the appendix; it will be rerun with the
+team's final tuned models. All model selection uses five expanding-window folds inside 2023; the 2024 test year
+is never used to choose anything.
+\end{abstract}
+
+\tableofcontents
+\newpage
+
+%=====================================================================
+\section{Problem setup}
+\label{sec:setup}
+
+\paragraph{Target.} Each row is a pair (zone $z$, target hour $t$). The target is
+$y_{z,t}=\log\bigl(1+\text{pickups}_{z,[t,t+1h)}\bigr)$. The log transform tames the heavy right tail
+(Section~\ref{sec:eda-target}) and makes errors relative rather than absolute, which suits a fleet
+repositioning problem where missing 10 trips matters more in a quiet zone than in Midtown.
+
+\paragraph{Information set.} The forecast is issued at time $t$. Every feature may use only trips that are
+\emph{complete} before $t$; calendar flags (hour, holiday) are known in advance and are the only exception.
+This rule shapes several features below: drop-offs and congestion are keyed by drop-off time, and weather is taken
+from the observed hour $t-1$, not a forecast.
+
+\paragraph{Evaluation protocol.} Model and feature choices are made on five expanding-window folds in 2023
+(validation months July to November). Each fold trains from the end of a 168-hour warm-up (the first week of
+January, where \code{lag\_168} and the same-hour means do not yet exist) up to the start of the validation month,
+with no purge gap. A gap is not needed because the target is the next hour only: training targets never overlap
+validation targets, and the last training hours reappearing as lag features of the first validation rows is
+information genuinely available at forecast time. (Purging one week changed the 5-fold mean RMSE by less than
+0.001.) The whole of 2024 is held out as a single final test, used once, with a model trained on all of 2023. Three scoring scopes are reported:
+\begin{itemize}
+\item \textbf{RMSE (excl.\ empty)}: the main metric. It drops six zones with essentially no pickups in any service
+(Jamaica Bay, the three Governor's/Ellis/Liberty Island zones, Great Kills Park and Rikers Island), whose
+near-zero errors would flatter every model.
+\item \textbf{RMSE (all zones)}, for completeness.
+\item \textbf{RMSE (busy zones)}: zones with at least one pickup per hour on average in January to June 2023
+(76 zones for yellow, 253 for FHVHV). These are the zones a repositioning policy acts on.
+\end{itemize}
+The shared \code{evaluate()} routine also reports MAE, MASE, run time and memory, and can split errors by
+borough, time of day and demand level. For reference, the team's historical-mean baseline scores an RMSE of
+0.330 on yellow taxis and 0.281 on FHVHV.
+
+%=====================================================================
+\section{Data description}
+\label{sec:data}
+
+\subsection{Sources}
+
+\begin{table}[H]\centering\small
+\caption{Raw inputs. All timestamps are naive New York local time.}
+\label{tab:sources}
+\begin{tabularx}{\linewidth}{@{}l L L@{}}
+\toprule
+Source & Content & Used for \\
+\midrule
+NYC TLC trip records, yellow & One row per trip: pickup/drop-off time, pickup/drop-off zone (\code{LocationID}), distance, fare & Target, lags, drop-offs, congestion \\
+NYC TLC trip records, FHVHV & Same for Uber/Lyft (\code{trip\_miles}) & Second target; cross-service features \\
+NYC TLC trip records, green & Boro taxis; may not accept street hails in Manhattan below E~96th/W~110th Street or at the airports & Panel built; a supplement only, not modelled (91\% zero cells, $-16\%$ in 2024) \\
+NYC TLC trip records, plain FHV & Traditional for-hire vehicles (black cars, liveries) & Not used: about 79\% of trips have no pickup zone \\
+TLC taxi-zone shapefile & 263 polygons (EPSG:2263) and the zone lookup & Zone metadata, centroids, area, neighbours, maps \\
+Open-Meteo hourly archive & Temperature, precipitation, snowfall, humidity, wind, WMO weather code at one point per borough plus EWR & Weather features \\
+Hand-curated calendar & US federal holidays, NYC school/government closures, holiday-eve periods, special events & Calendar features \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Processed panels}
+
+The raw monthly files total about 13\,GB and stay out of the repository; the processed tables in
+\code{data/processed/} are about 140\,MB.
+
+The cleaned trips are aggregated into one dense panel per service: every one of the 263 zones $\times$ every one of
+the 17,544 hours of 2023--2024 is a row (4,614,072 rows), with columns \code{pickup\_hour}, \code{zone\_id}, \code{pickups}, \code{dropoffs},
+\code{avg\_duration\_min} and \code{avg\_distance\_mi}.
+A second, sparse table (\code{dropoff\_speed\_hourly}) stores additive sums of miles and minutes of clean trips
+(1--180 min, 0--100 mi, at most 80 mph) by drop-off zone and drop-off hour, which feeds the congestion feature.
+
+\begin{table}[H]\centering\small
+\caption{Panel size and volume after cleaning.}
+\label{tab:panels}
+\begin{tabular}{@{}lrrrr@{}}
+\toprule
+Service & Pickups 2023 & Pickups 2024 & Change & Mean pickups per zone-hour \\
+\midrule
+Yellow & 37,595,745 & 40,486,075 & $+7.7\%$ & 16.9 \\
+FHVHV  & 232,475,110 & 239,460,997 & $+3.0\%$ & 102.3 \\
+Green  & 782,531 & 656,095 & $-16.2\%$ & 0.3 \\
+\bottomrule
+\end{tabular}
+\end{table}
+\noindent FHVHV carries 6.1 times as many trips as yellow taxis. The annual change in Table~\ref{tab:panels} uses
+the cleaned totals; the yellow figure differs slightly from the $+6.4\%$ in Figure~\ref{fig:fig03_weekly_monthly_yoy},
+which is computed on complete days and so excludes the September 2023 recording gap that depresses the 2023 total.
+
+%=====================================================================
+\section{Data cleaning}
+\label{sec:cleaning}
+
+Cleaning happens in two places: at trip level before counting (scripts \code{tlc\_clean.py} and
+\code{aggregate\_hourly.py}) and at panel level, in \code{features.py}, before any feature is computed.
+
+\subsection{Trip-level rules}
+\begin{enumerate}
+\item \textbf{Exact duplicates} (identical in every column) are kept once.
+\item \textbf{Fare reversals} (yellow and green): a record with a negative fare whose vendor, pickup and drop-off
+timestamps and zones match a positive-fare record is the void of that trip, not a second trip. About 88\% of negative-fare yellow rows have such a twin.
+Negative-fare rows without a twin, zero-distance trips and odd durations are \emph{kept} as pickups: a
+customer still stood at the curb.
+\item \textbf{Out-of-month timestamps}: each monthly file keeps only trips whose pickup time falls inside that
+month. Raw files contain a few mis-dated records; they would otherwise create isolated spikes in empty hours.
+\item \textbf{Unknown zones}: \code{LocationID} 264/265 (Unknown, Outside NYC) are dropped.
+\end{enumerate}
+
+\subsection{Panel-level rules}
+\begin{enumerate}[resume]
+\item \textbf{Zero fill}: zone-hours with no trips become explicit zeros, so the panel is dense and every lag is
+well defined.
+\item \textbf{Yellow recording gap}: TLC yellow records for 2023-09-21 13:00 to 2023-09-25 00:00 are about 95\%
+empty for both vendors while FHVHV is normal. These 83 hours are a recording failure, not low demand: airport pickups, which never stop in reality, fall from
+about 50 per hour to 0--5, and the drop and the recovery are both cliff-like on whole hours.
+Their targets are set to missing (excluded from training and scoring); features that would read a gap hour
+read the same hour one week earlier instead, and \code{imputed}$=1$ flags every such row.
+\item \textbf{Daylight saving time}: TLC timestamps are naive local time with no time-zone flag, so a trip
+stamped 1:30\,am on the fall-back night cannot be assigned to the first or the second 1:30, and an exact conversion
+to UTC is impossible. We therefore keep local clock time, which is also what demand follows, and repair the two
+artefacts per year instead. The spring-forward hour does not exist (0 trips) and is handled exactly like
+a gap. The fall-back hour contains two clock hours of trips; its pickups and drop-offs are halved so the double
+count does not leak into \code{lag\_24}, \code{lag\_168} or rolling features, and it is excluded as a target.
+\end{enumerate}
+
+\subsection{Data-quality summary}
+
+\begin{table}[H]\centering\small
+\caption{Data-quality issues, their size and how each is handled. Cell counts are zone-hours in the
+2023--2024 panel (4,614,072 per service).}
+\label{tab:dq}
+\begin{tabularx}{\linewidth}{@{}p{2.6cm} p{1.4cm} L L@{}}
+\toprule
+Issue & Service & Size & Handling \\
+\midrule
+Fare reversals & Yellow & About 1.0M rows (1.2\% of rows); removing them lowers pickups by 1.09\% (JFK $-2.7\%$, Times Square $-1.5\%$) & Negative-fare twin of a positive-fare trip dropped; unmatched negative-fare rows kept. Cut HGB CV RMSE from 0.3134 to 0.3101 \\
+ & Green & Pickups $-0.29\%$ & Same rule \\
+\addlinespace
+Exact duplicate rows & FHVHV & 4,041 pairs (20 Aug 2023 Lyft; 23 Oct--6 Nov 2023 one Uber base) & Kept once \\
+ & Yellow & 6 pairs & Kept once \\
+\addlinespace
+Recording gap & Yellow & 83 hours, 2023-09-21 13:00 to 09-25 00:00 (21,829 cells), about 95\% of trips missing & Target set to missing; features seasonally filled from one week earlier; \code{imputed} flag (238,278 yellow rows read a filled gap or DST hour) \\
+\addlinespace
+Out-of-month timestamps & All & A few records per file; the count was not logged by the pipeline and the raw files are not in the repository (query in Appendix~\ref{app:repro}) & Trips outside the file's own month dropped \\
+\addlinespace
+Unknown zones 264/265 & All & Not logged & Dropped \\
+\addlinespace
+DST spring hour & All & 2 hours (526 cells) & Treated as a gap \\
+DST fall hour & All & 2 hours (526 cells) & Counts halved for features; excluded as a target \\
+\addlinespace
+Zero fill (no trips in a zone-hour) & Yellow & 2,698,128 cells (58.5\%), of which 1,601,062 also have no drop-offs & Explicit 0; is real demand, not missingness \\
+ & FHVHV & 203,644 cells (4.4\%) & Same \\
+ & Green & 4,200,657 cells (91.0\%) & Same; green not modelled \\
+\addlinespace
+Empty zones & All & 6 zones with essentially no pickups (Section~\ref{sec:setup}) & Kept in the panel; excluded from the main metric \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\paragraph{Integrity check.} An independent recount of one raw month (green, January 2023) with the same rules
+matches the panel exactly (67,837 trips), and the per-service row counts, totals and SHA-256 hashes of the processed panels are recorded.
+
+%=====================================================================
+\section{Exploratory data analysis}
+\label{sec:eda}
+
+The EDA uses 2023 for anything that informs a modelling decision. 2024 appears only in descriptive year-over-year
+comparisons (Figure~\ref{fig:fig03_weekly_monthly_yoy}) and in the drift analysis of Section~\ref{sec:drift}.
+Each finding below ends with the feature decision it supports.
+
+\subsection{Target distribution}
+\label{sec:eda-target}
+\fig{fig01_target_distribution}{Distribution of hourly pickups per zone, raw and on the $\log(1+x)$ scale.}
+Yellow demand is extremely zero-inflated: 61\% of zone-hours in 2023 have no pickup, against 2\% for FHVHV.
+The log transform reduces skewness from 4.5 to 1.7 (yellow) and from 2.8 to $-0.9$ (FHVHV).
+\textit{Decision:} model $\log(1+\text{pickups})$, and store every count-like feature on the same log scale.
+
+\subsection{Daily and weekly seasonality}
+\fig{fig02_hour_dow}{Mean pickups by hour of day and day of week.}
+The hour-of-week profile is the dominant structure: for yellow taxis the busiest hour of the week has 2.6 times
+the average demand and the quietest 0.24 times. Weekday and weekend shapes differ (morning commute peak on weekdays,
+late-night peak on Friday and Saturday), so hour and day interact.
+\textit{Decision:} calendar features \code{hour}, \code{dow} and their cyclical encodings, plus the
+\code{same\_hour\_8wk\_mean} level; for linear models we also tested a 168-level \code{hour\_of\_week}
+categorical (Section~\ref{sec:cv-checks}).
+
+\subsection{Trend and year-over-year change}
+\fig{fig03_weekly_monthly_yoy}{Weekly totals, monthly totals and year-over-year change by month.}
+Yellow demand grew 6.4\% from 2023 to 2024 (September $+13\%$, inflated by the 2023 gap) and FHVHV 2.7\%. A
+model trained on 2023 levels would under-forecast 2024.
+\textit{Decision:} anchor the forecast on recent levels (\code{roll\_mean\_24}, \code{same\_hour\_8wk\_mean})
+rather than on long-run zone means, and drop \code{month} from linear models (a validation month never appears in
+its own training data). Section~\ref{sec:drift} quantifies how much this matters.
+
+\subsection{Autocorrelation}
+\fig{fig04_acf}{Autocorrelation of $y$ and of the seasonal anomaly, averaged over busy zones.}
+Raw autocorrelation is high at 1, 24 and 168 hours (yellow 0.76, 0.73, 0.80) and dips negative at 6 hours,
+which is the daily cycle. Once the hour-of-week profile is removed, a weaker but persistent anomaly remains
+(0.32 at lag 1, 0.20 at lag 3).
+\textit{Decision:} lags 1, 2, 3, 24 and 168; and \code{anom\_3h}, the last three hours relative to the same
+three hours in the previous four weeks, to carry the persistent anomaly.
+
+\subsection{Holidays and special events}
+\fig{fig05_holidays}{Hourly profile on federal holidays, partial-closure days and holiday-eve periods versus a
+normal weekday.}
+Federal holidays remove most of the morning commute (yellow 7--9\,am demand falls to 43\% of a normal weekday,
+FHVHV 51\%), holiday-eve periods to 59\%/74\%, and partial closures (school or government only) to 89\%/87\%.
+\textit{Decision:} three separate holiday flags rather than one, because the three day types differ in size:
+\code{holiday\_federal} (18 days in 2023--2024), \code{holiday\_partial\_closure} (16: Columbus Day, Veterans Day,
+Election Day and weekday school closures for religious or cultural holidays) and \code{holiday\_eve\_period} (18:
+Thanksgiving eve, Black Friday, Christmas Eve, 26--30 December, New Year's Eve).
+
+\fig{fig05b_special_events}{Daily demand on special-event days relative to comparable normal days.}
+City-wide special events barely move total demand: UN General Assembly week 0.99 (yellow) and 1.00 (FHVHV),
+gridlock-alert days 1.05/1.06, large public events 0.96/1.01. Their effect is local and short, and there are
+few such days for a model to learn from.
+\textit{Decision:} keep \code{special\_events} as an optional group, outside the default set. It holds
+\code{event\_un\_general\_assembly}, \code{event\_gridlock\_alert\_day} and \code{event\_large\_public}.
+
+\subsection{Spatial structure}
+\fig[0.9]{fig06_map}{Mean hourly pickups per zone, 2023. Grey: the six empty zones; Newark (EWR) omitted.}
+\fig{fig07_concentration}{Lorenz curves of demand across zones.}
+Demand is very concentrated for yellow taxis (Gini 0.86; the top 20 zones take 64\% of pickups; Manhattan and
+the two airports dominate) and much less for FHVHV (Gini 0.46; top 20 take 24\%).
+\textit{Decision:} \code{zone\_id} as a categorical (zone fixed effects in linear models), \code{borough}, and
+the busy-zone scoring scope.
+
+\fig{fig08_neighbors}{Correlation of demand shocks between neighbouring and non-neighbouring zones.}
+Shocks are shared locally: the anomaly correlation between neighbouring zones is 0.27 against 0.20 for
+non-neighbours. Neighbours are zones whose polygons touch plus each zone's five nearest centroids, so islands
+still get neighbours (6.2 neighbours per zone on average).
+\textit{Decision:} neighbour features \code{nbr\_lag\_1} (plain mean), \code{nbr\_wlag\_1} (inverse-distance
+weighted) and \code{nbr\_roll\_mean\_3}; we also tested a neighbour anomaly \code{nbr\_anom\_3h}
+(Section~\ref{sec:cv-checks}).
+
+\subsection{Yellow taxis versus FHVHV}
+\fig{fig09_yellow_vs_fhvhv}{Daily totals and zone-level co-movement of the two services.}
+Daily totals correlate at 0.47 and zone residuals at a median of 0.42: the two services see some of the same
+shocks but are far from interchangeable.
+\textit{Decision:} the cross-service features \code{x\_lag\_1}, \code{x\_lag\_24} and \code{x\_roll\_mean\_3}
+are kept as an optional group, so that each service's model does not depend on the other service's data feed.
+
+\subsection{Weather}
+\fig{fig10_weather}{Seasonal residual by weather type (residual = $y$ minus the zone's same-hour 8-week mean,
+centred per zone).}
+Bad weather raises FHVHV demand (rain $+5.9\%$, snow $+9.8\%$ above the seasonal level) while yellow demand
+in Manhattan barely moves (rain $-0.9\%$); yellow supply may cap the response.
+\textit{Decision:} per-borough weather of the previous hour (\code{temp\_c}, \code{precip\_mm},
+\code{precip\_3h\_mm}, \code{snowfall\_cm}, \code{is\_snow}, \code{wind\_kmh}, \code{humidity},
+\code{weather\_type}). Weather is taken at six points (the five boroughs and Newark airport) rather than at Central Park
+alone. Temperature hardly differs across boroughs (1.3\,\textdegree C on average),
+but precipitation does: in the 29 September 2023 storm, the 10\,am hour had 20.2\,mm in the Bronx and 3.3\,mm
+on Staten Island, a factor of 6. \code{weather\_type} groups WMO weather codes into clear, cloudy, drizzle, rain
+and snow; linear models one-hot encode it and trees use it as a categorical, which is the ``one-hot encoded
+weather'' of the assignment. All weather features use only the previous hour.
+
+Per-borough weather improved CV RMSE only marginally (0.3143 to 0.3141, about 0.15\%), and removing the whole
+weather group barely changes RMSE (Appendix~\ref{app:ablation}). The reason is that lag features already absorb
+most of the weather effect: when rain raises demand in a zone, the rise already shows in the last hour's pickups,
+which the model sees. Weather adds information mainly at the onset of a storm.
+
+\subsection{Congestion and drop-offs}
+\fig{fig11_congestion}{Seasonal residual by decile of the congestion index \code{zone\_rel\_speed}.}
+When finished trips into a zone were much slower than usual in the last hour (top 5\% of the index), next-hour
+pickups are 14\% (yellow) and 11\% (FHVHV) above their seasonal level; when traffic is unusually light (bottom
+5\%), they are 22\%/13\% below.
+\textit{Decision:} \code{zone\_rel\_speed}, the log ratio of the zone's usual same-hour speed (median of six
+weeks) to last hour's speed, with sparse zones shrunk toward their borough. It improved CV RMSE from 0.3114 to
+0.3111. Measuring speed per zone and against that zone's own usual speed is what makes it a congestion signal:
+a raw trip duration or a citywide speed would read a long airport trip or a quiet night as congestion.
+
+\fig{fig12_dropoffs}{Next-hour pickups against drop-offs in the previous hour.}
+Drop-offs bring both demand signals (people arrive somewhere busy) and supply (an empty car is now in the zone).
+\textit{Decision:} \code{drop\_lag\_1} and \code{drop\_sum\_3}, keyed by drop-off time so they are complete at $t$.
+
+\subsection{Low-demand zones}
+\fig{fig13_low_demand}{Share of rows and of pickups in zones below a mean-demand threshold.}
+159 yellow zones average fewer than 0.5 pickups per hour (7 for FHVHV). They are 64\% of yellow rows but only
+0.55\% of pickups.
+\textit{Decision:} keep them in training (a model can learn they are near zero), but report the busy-zone RMSE
+alongside the main metric so that easy zeros do not hide errors where the fleet operates.
+
+\subsection{Feature relevance}
+\fig{fig14_feature_correlations}{Correlation of each feature with the seasonal residual (what is left after the
+hour-of-week level).}
+After removing the seasonal level, the strongest single signals are the short-term anomaly \code{anom\_3h}
+(0.34 yellow, 0.14 FHVHV) and congestion \code{zone\_rel\_speed} (0.17/0.09). Weather and holiday flags have
+small average correlations but large effects on the few rows where they are active.
+
+%=====================================================================
+\section{Feature engineering}
+\label{sec:features}
+
+\subsection{Feature table}
+
+The feature table has one row per (zone, hour) and 38 default model inputs in nine groups, plus the addition
+recommended in Section~\ref{sec:cv-checks} (\code{nbr\_anom\_3h}, marked \emph{new}), for 39
+(Table~\ref{tab:features}); two optional groups add six more. Count features use $\log(1+x)$.
+
+\begin{table}[H]\centering\small
+\caption{Default feature groups. ``Window'' is the information each feature uses, relative to the target hour $t$.}
+\label{tab:features}
+\begin{tabularx}{\linewidth}{@{}p{2.0cm} p{4.9cm} L@{}}
+\toprule
+Group & Features & Definition and rationale \\
+\midrule
+Zone & \code{zone\_id}, \code{borough} & Categorical. Zone fixed effects; borough for pooling sparse zones \\
+Calendar & \code{hour}, \code{dow}, \code{month}, \code{is\_weekend}, sin/cos of hour and day & Known in advance. Linear models drop the redundant encodings and \code{month} \\
+Holidays & \code{holiday\_federal}, \code{holiday\_partial\_closure}, \code{holiday\_eve\_period} & Three day types with different effect sizes (Fig.~\ref{fig:fig05_holidays}) \\
+Lags & \code{lag\_1}, \code{lag\_2}, \code{lag\_3}, \code{lag\_24}, \code{lag\_168} & Own pickups at $t-k$ (Fig.~\ref{fig:fig04_acf}) \\
+Rolling & \code{roll\_mean\_3}, \code{roll\_mean\_24}, \code{trend\_3\_24}, \code{anom\_3h}, \code{same\_hour\_8wk\_mean} & Short and daily level, their log ratio (ramping up or down), the 3-hour anomaly against the median of the previous 4 weeks, and the mean of the same hour over the previous 8 weeks (8 beat 2 and 4 in CV) \\
+Neighbours & \code{nbr\_lag\_1}, \code{nbr\_wlag\_1}, \code{nbr\_roll\_mean\_3}; \emph{new:} \code{nbr\_anom\_3h} & Mean and inverse-distance-weighted mean of neighbouring zones (Fig.~\ref{fig:fig08_neighbors}); \code{nbr\_anom\_3h} is the neighbours' mean \code{anom\_3h} \\
+Weather & \code{temp\_c}, \code{precip\_mm}, \code{precip\_3h\_mm}, \code{snowfall\_cm}, \code{is\_snow}, \code{wind\_kmh}, \code{humidity}, \code{weather\_type} & Observed at $t-1$ in the zone's borough; \code{weather\_type} groups WMO codes into clear/cloudy/drizzle/rain/snow \\
+Drop-offs & \code{drop\_lag\_1}, \code{drop\_sum\_3} & Trips ending in the zone, by drop-off time \\
+Congestion & \code{zone\_rel\_speed} & $\log(\text{usual speed}/\text{last-hour speed})$ of trips (yellow + FHVHV) ending in the zone; $>0$ means slower than usual \\
+Data quality & \code{imputed} & 1 if any feature read a seasonally filled hour \\
+\midrule
+\multicolumn{3}{@{}l}{\textit{Optional, not in the default set}} \\
+Special events & UNGA week, gridlock-alert days, large public events & Small, local effects (Fig.~\ref{fig:fig05b_special_events}) \\
+Cross-service & \code{x\_lag\_1}, \code{x\_lag\_24}, \code{x\_roll\_mean\_3} & The other service's demand in the same zone \\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Design rules}
+\begin{itemize}
+\item \textbf{No look-ahead.} Every trip-derived feature uses hours strictly before $t$. Drop-offs and speeds
+are keyed by drop-off time, so the hour $[t-1,t)$ is complete at $t$. Trips still on the road at $t$ are missing,
+which biases last-hour speed slightly upward in heavy traffic; dividing by a baseline built the same way cancels
+most of it.
+\item \textbf{No fitted statistics in the table.} Scalers, imputers and one-hot levels are estimated inside the
+model pipeline on each training fold only.
+\item \textbf{One gap rule for every model.} Gap and DST hours are seasonally filled for features and excluded as
+targets, so the feature table has no artificial missing values.
+\item \textbf{Linear models get a de-duplicated design.} Encodings that are exact linear combinations of others
+once categoricals are one-hot encoded (sin/cos of hour and day, \code{is\_weekend}, \code{borough},
+\code{trend\_3\_24}) are dropped so that $X^\top X$ is invertible; no information is lost.
+\end{itemize}
+
+%=====================================================================
+\section{Feature validation}
+\label{sec:validation}
+
+\subsection{Targeted CV checks}
+\label{sec:cv-checks}
+The EDA suggested two candidates outside the current set:
+\code{hour\_of\_week} (a 168-level categorical, one-hot for linear models; tree models can already split on
+\code{hour} and \code{dow} jointly) and \code{nbr\_anom\_3h} (the neighbour mean of \code{anom\_3h}, carrying
+the shared local shock of Figure~\ref{fig:fig08_neighbors}). Ridge uses an exact Gram-matrix solver with its
+penalty chosen on the same folds; HGB is scikit-learn's histogram gradient boosting (learning rate 0.1) with early
+stopping on the last 14 days of each training window.
+
+\input{tab_cv_checks}
+
+\paragraph{Changes to the default set.} \code{nbr\_anom\_3h} enters the shared default feature set: it improves
+RMSE for both models on both services, on every fold except one yellow fold for gradient boosting
+(Ridge: $-0.0018$ yellow, $-0.0017$ FHVHV; HGB: $-0.0011$ yellow, $-0.0009$ FHVHV). \code{hour\_of\_week} was tested but not adopted. Its gain for Ridge
+is small (0.0003 yellow, 0.0022 FHVHV), and the linear models serve as interpretable intermediate steps for
+studying regularisation, not as the most accurate model; keeping one shared feature set for every model matters
+more. The final models should be tuned on this 39-column set.
+
+
+\subsection{Neighbour definition}
+\label{sec:nbr-def}
+The neighbour set is the union of zones whose polygons touch (80\% of pairs) and each zone's five nearest
+centroids, so that islands and airports also have neighbours. Two alternatives are natural: adjacency only, and
+every zone within a fixed radius. A fixed radius fits NYC's zones poorly because their size varies by an order of
+magnitude (median area 0.7\,km$^2$ in Manhattan, 4.0 in Queens, 5.5 on Staten Island): at 3\,km a Manhattan zone
+has 21 neighbours on average and a Staten Island zone 2.4, and some Queens zones have none. Note that
+\code{nbr\_wlag\_1} is already a distance-weighted average over the neighbour set. Table~\ref{tab:nbr} swaps the
+set used by all three neighbour features and re-scores Ridge.
+
+\input{tab_nbr}
+
+\noindent Every difference is below 0.0012, and the best radius points in opposite directions for the two
+services (3\,km helps yellow on 5/5 folds, hurts FHVHV on 5/5; 5\,km the reverse). We keep the current
+definition. What the neighbours carry matters more than which zones count: the neighbour \emph{anomaly}
+\code{nbr\_anom\_3h} improves both services (Table~\ref{tab:cv-checks}).
+
+%=====================================================================
+\section{Distribution shift from 2023 to 2024}
+\label{sec:drift}
+
+The final test trains on 2023 and scores on 2024, so it matters how far 2024 drifts. This section compares
+distributions only: no model is fitted, tuned or scored on 2024, and nothing here changed a modelling decision.
+
+\fig{fig15_drift_borough}{Year-over-year change in pickups by borough (label: the borough's share of 2023
+pickups). EWR omitted (fewer than 0.1\% of trips).}
+For yellow taxis, the Manhattan core that carries 89\% of trips grew 7.3\%. Outer-borough yellow demand is
+small but changed sharply: Brooklyn $+114\%$ and the Bronx $+92\%$ (together under 1\% of 2023 trips).
+FHVHV growth is even across boroughs ($-1\%$ Manhattan to $+8\%$ Staten Island).
+
+\fig{fig16_drift_zones}{Mean hourly pickups per zone, 2024 against 2023 ($\log(1+x)$ scale). Dashed: no change.}
+The zone ranking is almost perfectly stable (log-scale correlation 0.996 yellow, 0.999 FHVHV), so zone fixed
+effects remain valid. For yellow, the low-volume zones sit systematically above the diagonal: the median zone
+grew 10\%, and 7 zones with at least one pickup per hour changed by more than 50\% (the largest: Crown Heights
+North $\times 2.3$, Williamsburg North Side $\times 1.8$). No FHVHV zone moved that much.
+
+\fig{fig17_drift_baseline_bias}{Monthly mean of $y$ minus two naive seasonal baselines, excluding the six empty
+zones. The trailing 8-week mean sits below zero in every month because it is $\log(1+\text{mean})$, which exceeds
+the mean of $\log(1+x)$ (Jensen's inequality); what matters is whether the offset moves.}
+This is the key result of the drift check. A baseline frozen at the 2023 hour-of-week profile drifts upward through
+2024 (yellow: mean bias $+0.11$ log units, up to $+0.18$ in September; FHVHV $+0.04$, up to $+0.09$), while the
+trailing 8-week mean keeps the same offset it had in 2023 ($-0.05$ yellow, $-0.02$ FHVHV). Level features
+that adapt, rather than zone means learnt once in 2023, are what keep the model unbiased on the test year.
+\textit{Implication:} for the final test, retrain on all of 2023 (as planned) and keep the adaptive level
+features; do not replace them with static zone-by-hour-of-week encodings.
+
+\fig{fig18_drift_psi}{Population stability index (PSI) of each numeric feature, 2024 against 2023, on 2023
+deciles. Below 0.1 is conventionally read as no material shift, above 0.25 as a large shift.}
+No feature crosses 0.25. Only yellow \code{roll\_mean\_24} reaches 0.12, the level shift above; every FHVHV
+feature stays below 0.05. Weather features move with the year's temperature (PSI 0.035), as expected. Calendar
+features have PSI 0 by construction.
+
+%=====================================================================
+\section{Limitations and recommendations}
+\label{sec:limits}
+\begin{itemize}
+\item \textbf{Out-of-month and unknown-zone counts} were not logged by the pipeline. Running the query in
+Appendix~\ref{app:repro} on the raw files would complete Table~\ref{tab:dq}.
+\item \textbf{Remaining fare anomalies.} Negative-fare rows without a positive twin are kept. They are rare after
+reversal matching, but a second matching pass (e.g.\ allowing a one-second time difference) could catch more.
+\item \textbf{Yellow outer-borough growth} in 2024 is large in relative terms. If the repositioning policy
+targets outer boroughs, its 2024 evaluation should be read per borough.
+\item \textbf{Congestion speed} is measured only on finished trips and is upward biased in heavy traffic; the
+same-hour baseline cancels most of this, but not on unusual days.
+\item \textbf{Special events} are hand-curated and incomplete (concerts and games are not listed). Their measured
+city-wide effect is small; a zone-level event calendar would be the next step if needed.
+\end{itemize}
+
+\appendix
+%=====================================================================
+\section{Reproduction}
+\label{app:repro}
+\begin{Verbatim}[fontsize=\small]
+# processed panels (from the repository)
+python scripts/aggregate_hourly.py        --raw data/raw --out data/processed
+python scripts/aggregate_dropoff_speed.py --raw data/raw --out data/processed
+# feature tables for the EDA (written once, 2023-2024)
+python -c "from nyc_flux import features as F; [F.build_features(s).to_parquet(f'feat/feat_{s}.parquet') for s in ('yellow','fhvhv')]"
+# figures and tables in this report (scripts/eda/)
+NO_FIG_NUMBERS=1 python scripts/eda/eda_en.py . feat figs taxi_zones.shp
+python scripts/eda/dq_drift.py   . feat figs
+python scripts/eda/feat_exp.py   <linear-models checkout> cv_results <service> ridge|hgb
+python scripts/eda/ablation.py   <linear-models checkout> cv_results <service> ridge|hgb
+python scripts/eda/nbr_exp.py    <linear-models checkout> cv_results <service>
+python scripts/eda/make_tables.py cv_results reports/feature_engineering
+\end{Verbatim}
+Count of out-of-month pickups and unknown zones for one raw file (DuckDB):
+\begin{Verbatim}[fontsize=\small]
+SELECT
+  COUNT(*) FILTER (WHERE tpep_pickup_datetime <  DATE '2023-01-01'
+                      OR tpep_pickup_datetime >= DATE '2023-02-01') AS out_of_month,
+  COUNT(*) FILTER (WHERE PULocationID IN (264, 265))                AS unknown_zone
+FROM 'data/raw/yellow_tripdata_2023-01.parquet';
+\end{Verbatim}
+
+%=====================================================================
+\section{Preliminary feature-group ablation}
+\label{app:ablation}
+\textit{Preliminary. This ablation will be rerun with the team's final tuned models and moved into the modelling
+part of the project report. The numbers below only indicate which groups carry signal.}
+
+Each default group is removed in turn and the model is re-scored on the same five folds. A positive $\Delta$ means
+the model is worse without the group. HGB uses learning rate 0.2 with early stopping (faster than the tuned
+model, so its absolute RMSE is slightly worse); every variant uses identical settings. This ablation was run
+with an earlier CV setting that purged the last 168 hours before each validation month; the main text uses no
+gap. Removing the gap changes the 5-fold mean RMSE by less than 0.001, so the ranking of groups is not affected. The FHVHV gradient-boosting
+ablation was stopped before it finished and is not shown.
+
+\input{tab_ablation}
+
+\noindent Rolling and lag features carry most of the signal in every model; neighbours, drop-offs, congestion
+and zone identity each add a consistent small gain. Holiday flags matter for gradient boosting
+($+0.0014$ yellow) but not for Ridge, because their effect depends on the hour of day, an interaction a linear
+model cannot form. Weather contributes nothing measurable in either yellow model; this matches the EDA, where
+yellow demand barely responds to rain, and should be re-checked with the final models before any group is dropped.
+
+\end{document}
