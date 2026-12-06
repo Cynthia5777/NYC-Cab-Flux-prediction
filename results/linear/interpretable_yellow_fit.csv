@@ -1,6 +1,0 @@
-,value
-n_train,1851515.0
-r2_ols_train,0.9592917041233295
-r2_within_zone_train,0.7316049016054074
-r2_cv_val_excl_empty,0.9566533258190768
-r2_within_zone_cv_val_excl_empty,0.7202519092963435

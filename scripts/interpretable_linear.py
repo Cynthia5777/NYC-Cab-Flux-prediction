@@ -19,7 +19,6 @@ standard errors.
 
 Outputs (results/linear/): interpretable_<service>_cv.csv (5-fold RMSE),
 interpretable_<service>_coef_folds.csv (coefficient per CV fold),
-interpretable_<service>_fit.csv (ordinary and within-zone R^2, training and CV validation),
 interpretable_<service>_ols.csv (coefficients, clustered SE, VIF) for an OLS fit
 on fold-5 training rows (Jan-Oct 2023). 2024 is not used.
 
@@ -94,24 +93,7 @@ def run(service: str, feats: list[str] | None = None) -> None:
         "vif": vif(t, FEATURES).reindex(FEATURES).to_numpy(),
     }, index=FEATURES)
     out.to_csv(OUT / f"interpretable_{service}_ols.csv")
-
-    # Goodness of fit. Ordinary R^2 is dominated by differences between zones (busy vs. empty),
-    # so the within-zone R^2 is reported too: 1 - SSE / sum of squares around each zone's own mean.
-    resid = t["y"].to_numpy() - m.fittedvalues
-    y = t["y"]
-    fit = {"n_train": len(t), "r2_ols_train": m.rsquared,
-           "r2_within_zone_train": 1 - np.sum(resid ** 2) / np.sum((y - y.groupby(t["zone_id"]).transform("mean")) ** 2)}
-    p = res.predictions[~res.predictions["zone_id"].isin(cv.EMPTY_ZONES)]
-    r2, r2w = [], []
-    for _, g in p.groupby("fold"):
-        sse = np.sum((g["y"] - g["yhat"]) ** 2)
-        r2.append(1 - sse / np.sum((g["y"] - g["y"].mean()) ** 2))
-        r2w.append(1 - sse / np.sum((g["y"] - g.groupby("zone_id")["y"].transform("mean")) ** 2))
-    fit["r2_cv_val_excl_empty"] = float(np.mean(r2))
-    fit["r2_within_zone_cv_val_excl_empty"] = float(np.mean(r2w))
-    pd.Series(fit).to_csv(OUT / f"interpretable_{service}_fit.csv", header=["value"])
     print(f"[{service}] CV RMSE excl. empty {res.summary()['rmse_excl_empty']:.4f}; OLS on {len(t):,} rows")
-    print({k: round(v, 4) for k, v in fit.items()})
     print(out.round(4).to_string())
 
 
