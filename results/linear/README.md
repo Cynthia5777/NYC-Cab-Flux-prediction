@@ -11,10 +11,12 @@ scikit-learn Lasso benchmark and the near-OLS Lasso fits). Only the 2023 folds a
 * Alpha is chosen by the mean validation RMSE excluding the six empty zones over the 5 folds. For Lasso we also report
   the **1-SE alpha**: the largest alpha whose mean score is within one standard error (across folds) of the best.
 * All scores are on the log1p scale unless the column says "trips". Mean over the 5 folds.
+  MASE and MAE / seasonal here are on all 263 zones; `results/evaluation/summary.csv` also has them
+  without the six empty zones (`mase_excl_empty`), which is slightly higher (yellow seasonal naive 1.088 vs 1.063).
 
 ## Yellow
 
-| model | RMSE excl. empty | MAE excl. empty | MAE trips excl. empty | RMSE all 263 | RMSE busy | MASE | MAE / seasonal | train RMSE | fit s (5 folds) |
+| model | RMSE excl. empty | MAE excl. empty | MAE trips excl. empty | RMSE all 263 | RMSE busy | MASE all 263 | MAE / seasonal, all 263 | train RMSE | fit s (5 folds) |
 |---|---|---|---|---|---|---|---|---|---|
 | Seasonal naive (lag_168) | 0.4402 | 0.2390 | 3.84 | 0.4352 | 0.5353 | 1.063 | 1.000 | 0.4160 | 0.0 |
 | Same-hour 8-week mean | 0.3508 | 0.2215 | 3.34 | 0.3468 | 0.4306 | 0.986 | 0.928 | 0.3334 | 0.0 |
@@ -27,7 +29,7 @@ scikit-learn Lasso benchmark and the near-OLS Lasso fits). Only the 2023 folds a
 
 ## FHVHV
 
-| model | RMSE excl. empty | MAE excl. empty | MAE trips excl. empty | RMSE all 263 | RMSE busy | MASE | MAE / seasonal | train RMSE | fit s (5 folds) |
+| model | RMSE excl. empty | MAE excl. empty | MAE trips excl. empty | RMSE all 263 | RMSE busy | MASE all 263 | MAE / seasonal, all 263 | train RMSE | fit s (5 folds) |
 |---|---|---|---|---|---|---|---|---|---|
 | Seasonal naive (lag_168) | 0.3565 | 0.2361 | 18.47 | 0.3530 | 0.3525 | 1.048 | 1.000 | 0.3371 | 0.0 |
 | Same-hour 8-week mean | 0.2920 | 0.1914 | 14.86 | 0.2891 | 0.2887 | 0.850 | 0.813 | 0.2743 | 0.0 |

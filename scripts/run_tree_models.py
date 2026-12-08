@@ -21,11 +21,17 @@ read back from its CSV and skipped):
     final     Train on all of 2023, score 2024 once: baselines, Ridge, Lasso,
               RF, XGBoost; monthly mean-bias plot.
 
-Usage:
+Usage (the defaults are the settings behind results/trees/: --xgb-cap 6000,
+--rf-mem-gb 6, which raises the FHVHV RF min_samples_leaf from the tuned 3 to 8):
 
-    python scripts/run_tree_models.py --stage sweep search rf cv ablation [--services yellow fhvhv]
+    python scripts/run_tree_models.py --stage sweep search rf [--services yellow fhvhv]
+    python scripts/run_tree_models.py --stage cv
+    python scripts/run_tree_models.py --stage ablation --ablation-lr 0.1
     python scripts/run_tree_models.py --stage final
     python scripts/run_tree_models.py --stage figures
+
+The sweep / search / rf stages tune with the residual target (as they were run);
+cv fits both targets; importance, ablation and final use the absolute target.
 
 XGBoost and RF can run on different machines, e.g. ``--stage sweep search cv
 ablation --models xgb`` on one and ``--stage rf cv --models rf`` on the other:
@@ -400,9 +406,13 @@ def stage_cv(service: str, args) -> None:
         log(f"[{service}] {name}: {METRIC}={rec[METRIC]:.4f} all={rec['rmse_all']:.4f} "
             f"busy={rec['rmse_busy']:.4f}  folds={[round(rec[f'f{i}'], 4) for i in range(1, 6)]}")
         res.predictions.to_parquet(PRED / f"{service}_{name}_cv.parquet", index=False)
-        for k, t in cv.breakdown(res).items():
-            t.to_csv(OUT / f"{service}_{name}_breakdown_{k}.csv")
-        if kind == "xgb" and not residual:   # convergence record of the final (absolute) model
+        if not residual:     # breakdowns only for the final (absolute-target) models
+            for k, t in cv.breakdown(res).items():
+                t.to_csv(OUT / f"{service}_{name}_breakdown_{k}.csv")
+        # Convergence record of the absolute-target model. Note: the committed
+        # *_xgb_params.json "xgb_cv" entry and *_xgb_fold5_holdout_curve.csv were written
+        # by an earlier version of this stage from the residual-target run (results/trees/README.md).
+        if kind == "xgb" and not residual:
             meta = {"best_n": [m.best_n_ for m in res.fitted], "hit_cap": [bool(m.hit_cap_) for m in res.fitted],
                     "holdout_rmse": [m.holdout_rmse_ for m in res.fitted]}
             _update_params(service, "xgb_cv", meta)
@@ -745,9 +755,10 @@ def main() -> None:
     ap.add_argument("--frac", type=float, default=0.2, help="subsample fraction for tuning")
     ap.add_argument("--n-search", type=int, default=40)
     ap.add_argument("--n-jobs", type=int, default=-1)
-    ap.add_argument("--rf-mem-gb", type=float, default=8.0, help="memory budget for one forest")
+    ap.add_argument("--rf-mem-gb", type=float, default=6.0,
+                    help="memory budget for one forest (6 GB: FHVHV min_samples_leaf 3 -> 8, as in the results)")
     ap.add_argument("--ablation-models", nargs="+", default=["xgb"], choices=["xgb", "rf"])
-    ap.add_argument("--xgb-cap", type=int, default=2000,
+    ap.add_argument("--xgb-cap", type=int, default=6000,
                     help="maximum boosting rounds for full-data XGBoost (early stopping picks the number)")
     ap.add_argument("--ablation-lr", type=float, default=None,
                     help="XGBoost learning rate used in the ablation only (default: the tuned one)")

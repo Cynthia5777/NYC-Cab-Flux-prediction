@@ -29,11 +29,24 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
 * `nyc_flux/linear.py` – Ridge and Lasso solved through the centred Gram matrix (one pass over the data per fold,
   then Cholesky / eigendecomposition for Ridge and warm-started coordinate descent for Lasso; whole alpha paths in
   milliseconds to seconds), the linear design matrix (exactly redundant encodings removed), VIF diagnostics.
+* `nyc_flux/trees.py` – random forest and XGBoost estimators (`RFFlux`, `XGBFlux`; absolute target by default,
+  `residual=True` for the documented target comparison), stratified tuning subsample, grouped permutation importance.
 * `scripts/run_linear_models.py` – baselines, Ridge and Lasso on the 2023 CV folds for yellow and FHVHV:
   alpha paths, collinearity diagnostics, Lasso selection stability, solver benchmark against scikit-learn.
   Results in `results/linear/` (see its README).
+* `scripts/interpretable_linear.py` – 10-feature linear model ("normal level + deviations") with clustered
+  standard errors; results in `results/linear/interpretable_*`.
+* `scripts/run_tree_models.py` – random forest and XGBoost: tuning, full 2023 CV, target choice, importance,
+  feature-group ablation, and the one-time 2023 -> 2024 test of every model (writes the 2024 predictions).
+  `scripts/check_abs_tuning.py` / `check_abs_tuning_full.py` re-check the tuned settings with the absolute
+  target; `scripts/analyze_tree_errors.py` writes the 2024 error slices vs Ridge.
+  Results in `results/trees/` (see its README and `TARGET_DECISION.md`); parameter write-up in
+  `reports/model_parameters.md`.
+* `scripts/run_learning_curves.py` – training size vs accuracy, fit time and memory (CV fold 5).
+  Results in `results/learning/`.
 * `scripts/evaluate_models.py` – unified evaluation of all models (no re-training): CV and 2024 tables,
   2024 error breakdowns, Diebold-Mariano tests, figures. Results in `results/evaluation/` (see its README).
-* `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV.
+* `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV (features, folds, baselines).
+* `scripts/eda/`, `reports/feature_engineering/` – exploratory analysis and the feature-engineering report.
 
 Feature tables are cached in `data/features/` (git-ignored); delete it or pass `refresh=True` to rebuild.

@@ -21,8 +21,10 @@ are in the CSVs.
      cheapest value within 0.0005 RMSE of the best is used.
 2. **Full-data 5-fold CV** of the tuned models, residual target
    (`y - same_hour_8wk_mean`) and absolute target. XGBoost cap 6000 rounds, every
-   fold converged (`cap2000/` keeps the first run, which hit a 2000 cap).
-   FHVHV RF is memory-capped at `min_samples_leaf=8` in CV and test alike.
+   fold converged (`cap2000/` keeps the fold scores of the first run, both targets, which
+   hit a 2000 cap; its residual-target breakdowns, importance and holdout curve were removed).
+   FHVHV RF is memory-capped at `min_samples_leaf=8` in CV and test alike
+   (`--rf-mem-gb 6`, the script default; the tuned value is 3).
 3. **Target chosen on 2023 CV only** (`TARGET_DECISION.md`): absolute target,
    better in 20/20 model x service x fold comparisons.
 4. **Feature-group ablation** (XGBoost, full data, learning rate 0.1 for speed;
@@ -60,14 +62,16 @@ are not part of the results:
   before running: change a setting only if it beats the current one by more than 0.001 mean CV
   RMSE. Full-data CV: yellow XGBoost best alternative -0.0007 and yellow RF `max_features` 0.33
   -0.0007 (kept); FHVHV XGBoost current settings best on the subsample (kept); **FHVHV RF
-  `max_features` 1.0 -> 0.33: 0.2387 -> 0.2352, 5/5 folds (changed)**.
+  `max_features` 1.0 -> 0.33: 0.2387 -> 0.2353, 5/5 folds (changed)**.
   FHVHV RF CV, 2024 test, monthly bias, error slices and importance
   were rerun with 0.33 (2026-12-08); the residual-target RF rows are unchanged.
 * Rerun with the absolute target on 2026-12-08 (`run_mac_importance_abs.log`,
   `run_mac_ablation_abs.log`): `*_importance.csv` / `figures/*_importance.png` (fold 5) and
   `*_ablation.csv` / `figures/*_ablation.png`. The FHVHV RF importance was rerun after the
   `max_features` change with the CV / test settings (`min_samples_leaf` 8).
-  `*_xgb_fold5_holdout_curve.csv` is still from the residual run.
+  `*_xgb_fold5_holdout_curve.csv`, `figures/xgb_holdout_curve.png` and the `xgb_cv` entry of
+  `*_xgb_params.json` (per-fold early-stopping rounds) are still from the residual run; the
+  absolute-target rounds are `best_n_mean` in the `xgb_abs` row of `*_xgb_cv_summary.csv`.
 
 ## Results (RMSE log1p, excluding empty zones; CV = mean of 5 folds; baselines and linear CV from results/linear)
 
@@ -78,7 +82,7 @@ are not part of the results:
 | historical mean | 0.3303 | 0.4279 | 0.2823 | 0.2847 |
 | Ridge | 0.3253 | 0.3718 | 0.2475 | 0.2437 |
 | Lasso (1-SE) | 0.3292 | 0.3766 | 0.2503 | 0.2460 |
-| RF | 0.3130 | 0.3603 | 0.2352 | 0.2291 |
+| RF | 0.3130 | 0.3603 | 0.2353 | 0.2291 |
 | **XGBoost** | **0.3068** | **0.3566** | **0.2275** | **0.2217** |
 
 MAE in trips per zone-hour on 2024: yellow XGBoost 2.76 vs Ridge 3.12; FHVHV
@@ -92,19 +96,23 @@ MAE in trips per zone-hour on 2024: yellow XGBoost 2.76 vs Ridge 3.12; FHVHV
   FHVHV XGBoost also uses `drop_sum_3`. Weather, congestion and `imputed` are ~0.
 * Group ablation (drop and refit, XGBoost, lr 0.1) measures *unique* information,
   and tells a different story: dropping `rolling` (which contains the same-hour mean)
-  costs only +0.0010 (yellow) / +0.0009 (FHVHV), because lags plus zone x calendar
-  rebuild the usual level. The largest unique contributions are `calendar`
+  costs only +0.0010 (yellow) / +0.0009 (FHVHV). The largest unique contributions are `calendar`
   (+0.0041 / +0.0051), `zone` (+0.0033 / +0.0036) and `lags` (+0.0020 / +0.0040),
   all 5/5 folds; FHVHV also `dropoffs` (+0.0029). Congestion adds +0.0002 / -0.0001
   (absorbed by lags and rolling features). Dropping `weather` improves CV
   (-0.0007 / -0.0008; 5/5 and 4/5 folds); main results keep v1 unchanged, as this
   was seen after the fact. (This replaces the earlier residual-target ablation.)
-* Trees gain most over Ridge on holidays (federal holiday early morning:
-  -0.12 RMSE yellow), zero-demand hours and the busiest zones; they lose on
-  zone-level surges (yellow) and on 1-19 trip hours.
-* Yellow 2024 demand is ~11% higher (log level +0.107) than 2023. XGBoost
-  under-predicts yellow by about 0.03-0.05 log points in most months (Ridge and
-  RF stay near 0): trees fitted on absolute levels, with zone splits encoding
-  2023 levels, do not pass the level shift through fully. FHVHV (+0.043) shows
-  no such bias. A residual or level-normalised target would address this but
-  was not chosen (2023 CV favoured the absolute target); report as a limitation.
+* 2024 error slices vs Ridge (`*_error_slices_test2024.csv`, XGBoost): among the day type x
+  hour blocks the largest gain is on federal holidays 06-09 (yellow 0.377 vs 0.493, FHVHV
+  0.275 vs 0.425); by demand level, 0-trip hours (yellow 0.240 vs 0.302). XGBoost is worse
+  than Ridge on yellow zone surges (0.794 vs 0.746) and on yellow 1-19 trip hours. Here the
+  `busy` slices are exclusive (zone-surge rows are taken out of "city top-5% hour" and
+  "other hours"); in `results/evaluation/` city-wide busy hours and zone surges are two
+  separate breakdowns, so their numbers differ.
+* Yellow 2024 vs 2023: mean log1p pickups per zone-hour (all hours with an observed
+  target, i.e. without the September 2023 recording gap; six empty zones excluded) +0.107;
+  annual total pickups +7.7% (feature-engineering report, table "Panel size and volume after cleaning"). FHVHV: +0.043 and +3.0%.
+  The +0.107 is a difference of mean logs, not a percentage growth.
+  XGBoost's monthly mean bias on yellow 2024 is -0.006 to -0.048 (below -0.03 in 7 of 12
+  months; `*_test2024_monthly.csv`); RF -0.004 and Ridge +0.007 over the year. FHVHV
+  XGBoost's monthly bias is -0.010 to +0.032. The cause was not tested; report it as a limitation.
