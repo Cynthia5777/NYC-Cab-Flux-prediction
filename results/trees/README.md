@@ -47,7 +47,7 @@ are not part of the results:
 * Removed: the 2023 CV error breakdowns (`*_{xgb,rf}_breakdown_{borough,hour,demand_level,busy,fold}.csv`).
   They were computed from the residual-target out-of-fold predictions; the absolute-target
   CV runs saved only fold-level scores (`*_abs_cv_folds.csv`). Error breakdowns of the
-  final models are reported on the 2024 test in `results/evaluation/test2024_breakdown.csv`.
+  final models are reported on the 2024 test (`results/evaluation/`, added in a separate PR).
 * Kept as the documented target comparison: `*_{xgb,rf}_cv_folds.csv` and the `xgb` / `rf`
   rows of `*_cv_summary.csv` (residual target) next to the `*_abs` files and rows.
 * Hyperparameters: the one-factor sweeps, the random search and the RF tuning
