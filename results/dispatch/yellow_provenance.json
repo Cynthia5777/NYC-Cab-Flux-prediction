@@ -1,5 +1,5 @@
 {
-  "base_commit": "790b4f4",
+  "base_commit": "27327ad",
   "hours": [
     "2024-01-01 02:00:00",
     "2024-01-01 08:00:00",
@@ -273,7 +273,7 @@
     "data/processed/zones.csv": "8e0b86c9c570babba7581652b6a2b0499bd33ade0f45b84797fbc4612d199df3",
     "data/processed/hourly_yellow.parquet": "4c7dbf9698cf83983b48af008493cd832292677e9720e8ee10c9c67af9b363cb",
     "nyc_flux/features.py": "ca1407b1eae062b6a778747c4ad0b7335df1f9db6cff202331b199439f208845",
-    "scripts/run_dispatch.py": "06a837d08a0ff5a93fc9a393e9303daa58d15bf5c9a34609996f62525978e850"
+    "scripts/run_dispatch.py": "4a00080f7e7e73caaa49afa3e65f9e4c84578de83897c138c1c8b984cd3eb83b"
   },
   "supply": "Ratio times citywide prior-24-hour mean pickups; 70% previous-hour dropoffs plus 30% prior-24-hour demand shares, with +1 smoothing and excluded-zone masking.",
   "network": "Symmetric union of 12 nearest centroids including self, 30-km cutoff; $10 interzone EWR surcharge is a scenario assumption."

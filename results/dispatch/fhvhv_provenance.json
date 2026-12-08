@@ -1,5 +1,5 @@
 {
-  "base_commit": "790b4f4",
+  "base_commit": "27327ad",
   "hours": [
     "2024-01-01 02:00:00",
     "2024-01-01 08:00:00",
@@ -269,11 +269,11 @@
     ]
   ],
   "sha256": {
-    "results/trees/predictions/fhvhv_test2024.parquet": "c54a458e85e94a438c6c46fe54f62cf37b57ab73b2973ba6ab4c5b0afd2dada0",
+    "results/trees/predictions/fhvhv_test2024.parquet": "ebaa7b0ecb1ffaf23a51474e1d1db583329d968223438c862e3c9706c4f5fc94",
     "data/processed/zones.csv": "8e0b86c9c570babba7581652b6a2b0499bd33ade0f45b84797fbc4612d199df3",
     "data/processed/hourly_fhvhv.parquet": "fd7de6d7520fbffe9a679263bd4d89db31a9483545676306990231abd2dd54c6",
     "nyc_flux/features.py": "ca1407b1eae062b6a778747c4ad0b7335df1f9db6cff202331b199439f208845",
-    "scripts/run_dispatch.py": "06a837d08a0ff5a93fc9a393e9303daa58d15bf5c9a34609996f62525978e850"
+    "scripts/run_dispatch.py": "4a00080f7e7e73caaa49afa3e65f9e4c84578de83897c138c1c8b984cd3eb83b"
   },
   "supply": "Ratio times citywide prior-24-hour mean pickups; 70% previous-hour dropoffs plus 30% prior-24-hour demand shares, with +1 smoothing and excluded-zone masking.",
   "network": "Symmetric union of 12 nearest centroids including self, 30-km cutoff; $10 interzone EWR surcharge is a scenario assumption."

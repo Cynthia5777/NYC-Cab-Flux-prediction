@@ -143,7 +143,7 @@ def run(service):
     assert np.isfinite(table.to_numpy()).all()
     paths = [INPUT / f"{service}_test2024.parquet", ROOT / "data/processed/zones.csv",
              ROOT / f"data/processed/hourly_{service}.parquet", ROOT / "nyc_flux/features.py", Path(__file__)]
-    meta = {"base_commit": "790b4f4", "hours": [str(h) for h in hours],
+    meta = {"base_commit": "27327ad", "hours": [str(h) for h in hours],
             "scenarios": [list(s) for s in SCENARIOS],
             "sha256": {str(p.relative_to(ROOT)): hashlib.sha256(p.read_bytes()).hexdigest() for p in paths},
             "supply": "Ratio times citywide prior-24-hour mean pickups; 70% previous-hour dropoffs plus 30% prior-24-hour demand shares, with +1 smoothing and excluded-zone masking.",
@@ -202,6 +202,40 @@ def run(service):
     print("DISPATCH COMPLETE", service, flush=True)
 
 
+BOOTSTRAP_PAIRS = (("xgb_abs", "rf_abs"),)
+N_BOOT = 1000
+
+
+def regret_bootstrap():
+    """Day-block paired bootstrap of the mean hourly regret difference between two models.
+
+    The 208 hours fall on 52 calendar days (four hours each). Each resample draws 52 days
+    with replacement, keeps all hours of a drawn day for both models, and recomputes the
+    mean difference over the resampled hours. Seed 0, 1,000 resamples.
+    """
+    rows = []
+    for service in SERVICES:
+        detail = pd.read_csv(OUT / "private" / f"{service}_hourly.csv")
+        for scenario in [s[0] for s in SCENARIOS]:
+            wide = detail[detail.scenario == scenario].pivot(index="ts", columns="model", values="regret")
+            day = pd.to_datetime(wide.index).normalize()
+            for first, second in BOOTSTRAP_PAIRS:
+                diff = wide[first] - wide[second]
+                day_sum = diff.groupby(day).sum().to_numpy()
+                day_hours = diff.groupby(day).size().to_numpy()
+                rng = np.random.default_rng(0)
+                draws = rng.integers(0, len(day_sum), size=(N_BOOT, len(day_sum)))
+                boot = day_sum[draws].sum(axis=1) / day_hours[draws].sum(axis=1)
+                rows.append(dict(service=service, scenario=scenario, model=first, reference=second,
+                                 mean_diff=float(diff.mean()), ci_low=float(np.percentile(boot, 2.5)),
+                                 ci_high=float(np.percentile(boot, 97.5)),
+                                 share_hours_model_higher=float((diff > 0).mean()),
+                                 days=len(day_sum), hours=len(diff), n_boot=N_BOOT, seed=0))
+    table = pd.DataFrame(rows)
+    table.to_csv(OUT / "regret_bootstrap.csv", index=False)
+    return table
+
+
 def summarize():
     import matplotlib
     matplotlib.use("Agg")
@@ -215,6 +249,8 @@ def summarize():
     hourly.to_csv(OUT / "by_hour_type.csv", index=False)
     matched = summary.merge(error[error.scope == "excl_empty"], on=["service", "model"], validate="many_to_one")
     matched.to_csv(OUT / "accuracy_vs_regret.csv", index=False)
+    boot = regret_bootstrap()
+    print(boot[boot.scenario == "base"].to_string(index=False), flush=True)
     colors = dict(zip(MODELS, plt.get_cmap("tab10").colors[:len(MODELS)]))
     short = dict(zip(MODELS, ("Naive", "Hist", "Ridge", "Lasso", "RF", "XGB")))
     plt.rcParams.update({"font.size": 9, "axes.spines.top": False, "axes.spines.right": False})
