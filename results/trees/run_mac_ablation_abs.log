@@ -1,0 +1,37 @@
+22:12:40 === ablation / yellow ===
+22:21:02 [yellow] ablation xgb -(none): rmse_excl_empty=0.3073 (498s)
+22:23:26 [yellow] ablation xgb -zone: rmse_excl_empty=0.3106 (142s)
+22:29:05 [yellow] ablation xgb -calendar: rmse_excl_empty=0.3114 (337s)
+22:36:49 [yellow] ablation xgb -holidays: rmse_excl_empty=0.3080 (460s)
+22:43:54 [yellow] ablation xgb -lags: rmse_excl_empty=0.3093 (422s)
+22:54:27 [yellow] ablation xgb -rolling: rmse_excl_empty=0.3083 (629s)
+23:01:26 [yellow] ablation xgb -neighbors: rmse_excl_empty=0.3087 (416s)
+23:09:49 [yellow] ablation xgb -weather: rmse_excl_empty=0.3066 (500s)
+23:17:40 [yellow] ablation xgb -dropoffs: rmse_excl_empty=0.3078 (467s)
+23:26:09 [yellow] ablation xgb -congestion: rmse_excl_empty=0.3076 (506s)
+23:33:59 [yellow] ablation xgb -data_quality: rmse_excl_empty=0.3073 (467s)
+23:33:59 === ablation / yellow done in 81.3 min ===
+23:33:59 === ablation / fhvhv ===
+23:33:59   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+23:42:57 [fhvhv] ablation xgb -(none): rmse_excl_empty=0.2284 (535s)
+23:42:57   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+23:46:46 [fhvhv] ablation xgb -zone: rmse_excl_empty=0.2320 (226s)
+23:46:46   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+23:53:39 [fhvhv] ablation xgb -calendar: rmse_excl_empty=0.2335 (410s)
+23:53:39   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:01:02 [fhvhv] ablation xgb -holidays: rmse_excl_empty=0.2300 (440s)
+00:01:02   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:09:50 [fhvhv] ablation xgb -lags: rmse_excl_empty=0.2323 (524s)
+00:09:50   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:22:11 [fhvhv] ablation xgb -rolling: rmse_excl_empty=0.2292 (736s)
+00:22:11   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:28:50 [fhvhv] ablation xgb -neighbors: rmse_excl_empty=0.2300 (396s)
+00:28:50   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:36:52 [fhvhv] ablation xgb -weather: rmse_excl_empty=0.2275 (479s)
+00:36:52   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:43:05 [fhvhv] ablation xgb -dropoffs: rmse_excl_empty=0.2312 (371s)
+00:43:05   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:51:21 [fhvhv] ablation xgb -congestion: rmse_excl_empty=0.2283 (492s)
+00:51:21   RF memory estimate 12.0 GB > 8.0 GB: min_samples_leaf -> 5
+00:59:32 [fhvhv] ablation xgb -data_quality: rmse_excl_empty=0.2283 (487s)
+00:59:32 === ablation / fhvhv done in 85.6 min ===

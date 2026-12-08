@@ -38,6 +38,29 @@ Tuned settings: `*_xgb_params.json`, `*_rf_params.json`.
 | XGBoost | lr 0.047, depth 5, mcw 7.9, subsample 0.58, colsample 0.68, lambda 0.21, alpha 4.3, gamma 0.15; 2,023 rounds (abs) | lr 0.035, depth 7, mcw 48, subsample 0.83, colsample 0.50, lambda 25, alpha 3.3, gamma 0.14; 2,505 rounds (abs) |
 | RF | 150 trees, max_features 0.5, min_samples_leaf 10, max_samples 0.5 | 150 trees, max_features 1.0, min_samples_leaf 8 (memory cap; tuned 3), max_samples 0.8 |
 
+## Which files come from which target
+
+The final models use the **absolute** target (`TARGET_DECISION.md`). Several outputs
+were written earlier by the **residual**-target runs (`y - same_hour_8wk_mean`), which
+are not part of the results:
+
+* Removed: the 2023 CV error breakdowns (`*_{xgb,rf}_breakdown_{borough,hour,demand_level,busy,fold}.csv`).
+  They were computed from the residual-target out-of-fold predictions; the absolute-target
+  CV runs saved only fold-level scores (`*_abs_cv_folds.csv`). Error breakdowns of the
+  final models are reported on the 2024 test (`results/evaluation/`, added in a separate PR).
+* Kept as the documented target comparison: `*_{xgb,rf}_cv_folds.csv` and the `xgb` / `rf`
+  rows of `*_cv_summary.csv` (residual target) next to the `*_abs` files and rows.
+* Hyperparameters: the one-factor sweeps, the random search and the RF tuning
+  (`*_sweep.csv`, `*_search.csv`, `*_rf_sweep.csv`, `figures/xgb_sweeps.png`,
+  `figures/rf_tuning.png`) ran with the residual target. The absolute-target models reuse
+  those settings, with the number of boosting rounds re-chosen by early stopping on the
+  absolute target. An absolute-target tuning check is reported separately.
+* Rerun with the absolute target on 2026-12-08 (`run_mac_importance_abs.log`,
+  `run_mac_ablation_abs.log`): `*_importance.csv` / `figures/*_importance.png` (fold 5) and
+  `*_ablation.csv` / `figures/*_ablation.png`. The FHVHV RF in the importance run has
+  `min_samples_leaf` 5 (8 GB memory cap) instead of 8 in CV / test (6 GB cap).
+  `*_xgb_fold5_holdout_curve.csv` is still from the residual run.
+
 ## Results (RMSE log1p, excluding empty zones; CV = mean of 5 folds; baselines and linear CV from results/linear)
 
 | model | yellow CV 2023 | yellow test 2024 | FHVHV CV 2023 | FHVHV test 2024 |
@@ -56,11 +79,18 @@ MAE in trips per zone-hour on 2024: yellow XGBoost 2.76 vs Ridge 3.12; FHVHV
 ## Findings
 
 * XGBoost is best on both services in CV and on 2024; RF is second.
-* The `rolling` group (same-hour mean, rolling means, `anom_3h`) dominates the
-  ablation (+0.023 RMSE when dropped); `lags` add little *unique* information
-  because rolling means carry most of it. Dropping `weather` improves CV by
-  ~0.001 in 5/5 folds on both services (weather at t-1 is already reflected in
-  the lags); main results keep v1 unchanged, as this was seen after the fact.
+* Permutation importance (fold 5, absolute target): every model leans most on
+  `same_hour_8wk_mean` (yellow XGBoost +0.82 RMSE when shuffled), then `lag_1`;
+  FHVHV XGBoost also uses `drop_sum_3`. Weather, congestion and `imputed` are ~0.
+* Group ablation (drop and refit, XGBoost, lr 0.1) measures *unique* information,
+  and tells a different story: dropping `rolling` (which contains the same-hour mean)
+  costs only +0.0010 (yellow) / +0.0009 (FHVHV), because lags plus zone x calendar
+  rebuild the usual level. The largest unique contributions are `calendar`
+  (+0.0041 / +0.0051), `zone` (+0.0033 / +0.0036) and `lags` (+0.0020 / +0.0040),
+  all 5/5 folds; FHVHV also `dropoffs` (+0.0029). Congestion adds +0.0002 / -0.0001
+  (absorbed by lags and rolling features). Dropping `weather` improves CV
+  (-0.0007 / -0.0008; 5/5 and 4/5 folds); main results keep v1 unchanged, as this
+  was seen after the fact. (This replaces the earlier residual-target ablation.)
 * Trees gain most over Ridge on holidays (federal holiday early morning:
   -0.12 RMSE yellow), zero-demand hours and the busiest zones; they lose on
   zone-level surges (yellow) and on 1-19 trip hours.
