@@ -1,0 +1,104 @@
+== log_linear_yellow.txt
+[yellow] fold1 ols       own   log RMSE excl empty 0.31444  MAE 0.20236  raw RMSE 8.194  (0.01s)
+[yellow] fold1 ols       cross log RMSE excl empty 0.31415  MAE 0.20313  raw RMSE 8.140  (0.01s)
+[yellow] fold1 lasso_1se own   log RMSE excl empty 0.31869  MAE 0.20381  raw RMSE 8.530  (0.01s)
+[yellow] fold1 lasso_1se cross log RMSE excl empty 0.31869  MAE 0.20381  raw RMSE 8.530  (0.01s)
+[yellow] fold2 ols       own   log RMSE excl empty 0.31811  MAE 0.20538  raw RMSE 7.196  (0.01s)
+[yellow] fold2 ols       cross log RMSE excl empty 0.31787  MAE 0.20626  raw RMSE 7.159  (0.01s)
+[yellow] fold2 lasso_1se own   log RMSE excl empty 0.32004  MAE 0.20529  raw RMSE 7.289  (0.01s)
+[yellow] fold2 lasso_1se cross log RMSE excl empty 0.32004  MAE 0.20529  raw RMSE 7.289  (0.01s)
+[yellow] fold3 ols       own   log RMSE excl empty 0.33673  MAE 0.22224  raw RMSE 11.398  (0.01s)
+[yellow] fold3 ols       cross log RMSE excl empty 0.33629  MAE 0.22314  raw RMSE 11.355  (0.01s)
+[yellow] fold3 lasso_1se own   log RMSE excl empty 0.34115  MAE 0.22394  raw RMSE 12.227  (0.01s)
+[yellow] fold3 lasso_1se cross log RMSE excl empty 0.34115  MAE 0.22394  raw RMSE 12.227  (0.01s)
+[yellow] fold4 ols       own   log RMSE excl empty 0.32662  MAE 0.21492  raw RMSE 10.614  (0.01s)
+[yellow] fold4 ols       cross log RMSE excl empty 0.32620  MAE 0.21586  raw RMSE 10.537  (0.01s)
+[yellow] fold4 lasso_1se own   log RMSE excl empty 0.33067  MAE 0.21648  raw RMSE 11.407  (0.01s)
+[yellow] fold4 lasso_1se cross log RMSE excl empty 0.33067  MAE 0.21648  raw RMSE 11.407  (0.01s)
+[yellow] fold5 ols       own   log RMSE excl empty 0.33078  MAE 0.21729  raw RMSE 10.144  (0.01s)
+[yellow] fold5 ols       cross log RMSE excl empty 0.33036  MAE 0.21832  raw RMSE 10.066  (0.01s)
+[yellow] fold5 lasso_1se own   log RMSE excl empty 0.33556  MAE 0.21835  raw RMSE 11.028  (0.01s)
+[yellow] fold5 lasso_1se cross log RMSE excl empty 0.33556  MAE 0.21835  raw RMSE 11.028  (0.01s)
+[yellow] test  ols       own   log RMSE excl empty 0.37183  MAE 0.25730  raw RMSE 10.502  (0.01s)
+[yellow] test  ols       cross log RMSE excl empty 0.37127  MAE 0.25797  raw RMSE 10.439  (0.01s)
+[yellow] test  lasso_1se own   log RMSE excl empty 0.37664  MAE 0.25958  raw RMSE 11.272  (0.01s)
+[yellow] test  lasso_1se cross log RMSE excl empty 0.37664  MAE 0.25958  raw RMSE 11.272  (0.01s)
+== log_linear_fhvhv.txt
+[fhvhv] fold1 ols       own   log RMSE excl empty 0.24829  MAE 0.16692  raw RMSE 22.691  (0.01s)
+[fhvhv] fold1 ols       cross log RMSE excl empty 0.24810  MAE 0.16687  raw RMSE 22.537  (0.01s)
+[fhvhv] fold1 lasso_1se own   log RMSE excl empty 0.25097  MAE 0.16804  raw RMSE 22.170  (0.07s)
+[fhvhv] fold1 lasso_1se cross log RMSE excl empty 0.25094  MAE 0.16803  raw RMSE 22.143  (0.08s)
+[fhvhv] fold2 ols       own   log RMSE excl empty 0.23645  MAE 0.15813  raw RMSE 19.603  (0.01s)
+[fhvhv] fold2 ols       cross log RMSE excl empty 0.23633  MAE 0.15820  raw RMSE 19.514  (0.01s)
+[fhvhv] fold2 lasso_1se own   log RMSE excl empty 0.23830  MAE 0.15881  raw RMSE 18.975  (0.07s)
+[fhvhv] fold2 lasso_1se cross log RMSE excl empty 0.23830  MAE 0.15882  raw RMSE 18.956  (0.06s)
+[fhvhv] fold3 ols       own   log RMSE excl empty 0.25619  MAE 0.17480  raw RMSE 26.495  (0.01s)
+[fhvhv] fold3 ols       cross log RMSE excl empty 0.25588  MAE 0.17465  raw RMSE 26.283  (0.01s)
+[fhvhv] fold3 lasso_1se own   log RMSE excl empty 0.25938  MAE 0.17640  raw RMSE 25.827  (0.06s)
+[fhvhv] fold3 lasso_1se cross log RMSE excl empty 0.25936  MAE 0.17638  raw RMSE 25.790  (0.07s)
+[fhvhv] fold4 ols       own   log RMSE excl empty 0.24451  MAE 0.16414  raw RMSE 24.662  (0.01s)
+[fhvhv] fold4 ols       cross log RMSE excl empty 0.24422  MAE 0.16402  raw RMSE 24.400  (0.01s)
+[fhvhv] fold4 lasso_1se own   log RMSE excl empty 0.24796  MAE 0.16545  raw RMSE 24.147  (0.05s)
+[fhvhv] fold4 lasso_1se cross log RMSE excl empty 0.24791  MAE 0.16539  raw RMSE 24.085  (0.08s)
+[fhvhv] fold5 ols       own   log RMSE excl empty 0.25214  MAE 0.17022  raw RMSE 24.190  (0.01s)
+[fhvhv] fold5 ols       cross log RMSE excl empty 0.25190  MAE 0.17017  raw RMSE 23.995  (0.01s)
+[fhvhv] fold5 lasso_1se own   log RMSE excl empty 0.25486  MAE 0.17179  raw RMSE 23.628  (0.06s)
+[fhvhv] fold5 lasso_1se cross log RMSE excl empty 0.25484  MAE 0.17179  raw RMSE 23.578  (0.08s)
+[fhvhv] test  ols       own   log RMSE excl empty 0.24365  MAE 0.16400  raw RMSE 24.094  (0.01s)
+[fhvhv] test  ols       cross log RMSE excl empty 0.24336  MAE 0.16394  raw RMSE 23.867  (0.01s)
+[fhvhv] test  lasso_1se own   log RMSE excl empty 0.24605  MAE 0.16528  raw RMSE 23.469  (0.06s)
+[fhvhv] test  lasso_1se cross log RMSE excl empty 0.24597  MAE 0.16523  raw RMSE 23.415  (0.08s)
+== log_xgb_fhvhv_cross_fold1.txt
+[fhvhv] cross fold1: log RMSE excl empty 0.22947 best_n 1752 fit 567s
+== log_xgb_fhvhv_cross_fold2.txt
+[fhvhv] cross fold2: log RMSE excl empty 0.22092 best_n 2401 fit 949s
+== log_xgb_fhvhv_cross_fold3.txt
+[fhvhv] cross fold3: log RMSE excl empty 0.23407 best_n 2393 fit 1117s
+== log_xgb_fhvhv_cross_fold4.txt
+[fhvhv] cross fold4: log RMSE excl empty 0.22140 best_n 2707 fit 1382s
+== log_xgb_fhvhv_cross_fold5.txt
+[fhvhv] cross fold5: log RMSE excl empty 0.23041 best_n 3232 fit 1768s
+== log_xgb_fhvhv_cross_test.txt
+[fhvhv] cross test: log RMSE excl empty 0.22148 best_n 2497 fit 934s
+== log_xgb_fhvhv_own_fold1.txt
+[fhvhv] own fold1: log RMSE excl empty 0.22972 best_n 1790 fit 527s
+== log_xgb_fhvhv_own_fold2.txt
+[fhvhv] own fold2: log RMSE excl empty 0.22095 best_n 2028 fit 776s
+== log_xgb_fhvhv_own_fold3.txt
+[fhvhv] own fold3: log RMSE excl empty 0.23378 best_n 2201 fit 927s
+== log_xgb_fhvhv_own_fold4.txt
+[fhvhv] own fold4: log RMSE excl empty 0.22155 best_n 2521 fit 1166s
+already done
+already done
+== log_xgb_fhvhv_own_fold5.txt
+[fhvhv] own fold5: log RMSE excl empty 0.23015 best_n 4075 fit 1961s
+== log_xgb_fhvhv_own_test.txt
+[fhvhv] own test: log RMSE excl empty 0.22150 best_n 2523 fit 828s
+== log_xgb_yellow_cross_fold1.txt
+[yellow] cross fold1: log RMSE excl empty 0.29673 best_n 1676 fit 535s
+== log_xgb_yellow_cross_fold2.txt
+[yellow] cross fold2: log RMSE excl empty 0.30207 best_n 2450 fit 943s
+== log_xgb_yellow_cross_fold3.txt
+[yellow] cross fold3: log RMSE excl empty 0.31518 best_n 1993 fit 852s
+== log_xgb_yellow_cross_fold4.txt
+[yellow] cross fold4: log RMSE excl empty 0.30738 best_n 998 fit 466s
+already done
+already done
+== log_xgb_yellow_cross_fold5.txt
+[yellow] cross fold5: log RMSE excl empty 0.30966 best_n 2243 fit 1137s
+== log_xgb_yellow_cross_test.txt
+[yellow] cross test: log RMSE excl empty 0.35671 best_n 1872 fit 589s
+== log_xgb_yellow_own_fold1.txt
+[yellow] own fold1: log RMSE excl empty 0.29765 best_n 1516 fit 442s
+== log_xgb_yellow_own_fold2.txt
+[yellow] own fold2: log RMSE excl empty 0.30259 best_n 2023 fit 694s
+== log_xgb_yellow_own_fold3.txt
+[yellow] own fold3: log RMSE excl empty 0.31623 best_n 1774 fit 716s
+== log_xgb_yellow_own_fold4.txt
+[yellow] own fold4: log RMSE excl empty 0.30755 best_n 1664 fit 715s
+already done
+already done
+== log_xgb_yellow_own_fold5.txt
+[yellow] own fold5: log RMSE excl empty 0.31108 best_n 1974 fit 949s
+== log_xgb_yellow_own_test.txt
+[yellow] own test: log RMSE excl empty 0.35660 best_n 1790 fit 535s
