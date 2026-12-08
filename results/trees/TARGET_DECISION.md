@@ -21,10 +21,9 @@ busy zones. With the 2000-round cap it also won in every fold, so the result is
 not an artefact of under-fitted boosting.
 
 **Decision: the main RF and XGBoost models use the absolute target.** The
-residual-target models are kept as a comparison and are also scored on 2024,
-together with the monthly mean bias, as a robustness check on extrapolation
-(2024 demand is above 2023 for yellow). The 2024 results do not change this
-choice.
+residual-target models are kept only as this 2023 CV comparison; they are not
+scored on 2024 (the 2024 test holds the final absolute-target models and the
+baselines / linear models).
 
 A likely reason: the residual depends on differences such as `lag_1 - L`
 (L = same-hour mean), which axis-aligned tree splits can only approximate with
