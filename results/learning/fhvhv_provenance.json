@@ -1,0 +1,51 @@
+{
+  "base_commit": "790b4f4",
+  "source_input_sha256": {
+    "nyc_flux/baselines.py": "bdc00e471dcff40ba0c41408091b5e1ee7820a152de405d9f7f7b3c14a244042",
+    "nyc_flux/calendar_events.py": "ac7fac40a6643be512559996385d22c1880ab85ea75bf7a48f375e393512f558",
+    "nyc_flux/linear.py": "ee3ffa1be014fab58322ff125e1d19c8e4b292ed40376ee8be6c2474ad2cc81e",
+    "nyc_flux/__init__.py": "4c4d506b0dfce8ae5e6b19b00a9f721d32eca574c594a61b295e225ecafb8d2b",
+    "nyc_flux/features.py": "ca1407b1eae062b6a778747c4ad0b7335df1f9db6cff202331b199439f208845",
+    "nyc_flux/cv.py": "70b5b1b030a051dcf75f8c9beda1deedfbec76c35a6848c51b3f3cda3512516d",
+    "nyc_flux/trees.py": "00d411bcc112d0ae8139bb67495d224b3853ef02d6e778e0af374b7a45a819b2",
+    "data/processed/hourly_fhvhv.parquet": "fd7de6d7520fbffe9a679263bd4d89db31a9483545676306990231abd2dd54c6",
+    "data/processed/weather_hourly_borough.csv": "48d1b11b5b8fe6ede62973820f109d6404669fc4082752b4172e3f87bbb9bf99",
+    "data/processed/dropoff_speed_hourly.parquet": "3c15a401b02f4fb2aaccbf78d6a2c3363319844da910c0366d9fd75fbf12bc1c",
+    "data/processed/hourly_yellow.parquet": "4c7dbf9698cf83983b48af008493cd832292677e9720e8ee10c9c67af9b363cb",
+    "data/processed/weather_hourly.csv": "77dc33408077151ec8557bb22042ca80cd6032ccfe3643e1ea8c724fdf176ca3",
+    "data/processed/hourly_fhv.parquet": "1301b7ea659c7d5f630de1f59a14c692ab4d5b9c181e163334297090c030a5e1",
+    "data/processed/zones.csv": "8e0b86c9c570babba7581652b6a2b0499bd33ade0f45b84797fbc4612d199df3",
+    "data/processed/zone_neighbors.csv": "5258a0b3d740a3496393f34d3ca6a6f17eb6c771fa77ba301e889acaccec1ca2",
+    "data/processed/calendar_hourly.csv": "852c4c78ef99220142a491b0ada8537848fd5943a8be3c689aaf198de5640813",
+    "data/processed/hourly_green.parquet": "87c8205d0c88f9593fbdc4f10280d75e6cbe491fd06cac9e0b6d8dccc88bcd0b",
+    "results/linear/meta.json": "e09ab9e79a6e94b8891f9f042620212fd8b32b927319c09101430678e70fb6bf",
+    "scripts/run_learning_curves.py": "4c4af531fe1964aa65cd45bfa1909d6dc2b08094b46803ceb2111d51a6b5d432",
+    "results/trees/fhvhv_xgb_params.json": "2658f8e1507c7368a9dc7f21456b902ce3a74ae703a5262e9e7cbb34a6abae5d",
+    "results/trees/fhvhv_rf_params.json": "e8e73a64e418c14465de6ea4f6f2f53a72c7a91ae9199fd8d16411c2cf366a5c",
+    "results/trees/yellow_rf_params.json": "2d17c7d8cfe6dc35727d3e53f271fbcc4612c6cc4b9acbb290f3ca158a473c26",
+    "results/trees/yellow_xgb_params.json": "69d924e31ad88a48e24d8f388efd1ac1f05e1f48d026a84741028caf5349381a"
+  },
+  "python": "3.12.16 (main, Oct 26 2026, 13:59:40) [Clang 23.1.3 ]",
+  "machine_model": "Mac15,6",
+  "cpu": "Apple M3 Pro",
+  "logical_cpus": 11,
+  "physical_cpus": 11,
+  "ram_gib": 18.0,
+  "threads": 3,
+  "seed": 0,
+  "fractions": [
+    0.02,
+    0.05,
+    0.1,
+    0.25,
+    0.5,
+    1.0
+  ],
+  "packages": {
+    "numpy": "2.3.5",
+    "pandas": "2.2.3",
+    "scikit-learn": "1.9.1",
+    "xgboost": "3.4.1"
+  },
+  "measurement": "Fresh process per fit; RSS during cv.evaluate includes loaded data and native memory. Up to two model processes may share the machine."
+}
