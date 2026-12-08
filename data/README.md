@@ -49,3 +49,15 @@ python scripts/fetch_weather_borough.py --out data/processed/weather_hourly_boro
 Sources: NYC TLC Trip Record Data <https://www.nyc.gov/site/tlc/about/tlc-trip-record-data.page>
 (files served from `https://d37ci6vzurychx.cloudfront.net/trip-data/`), Open-Meteo Historical Weather API
 <https://open-meteo.com/en/docs/historical-weather-api>.
+
+## Repositioning inputs (`data/repositioning/`)
+
+Built by `python scripts/export_repositioning_data.py` (default `--year 2024`) from the processed panels:
+
+| File | Grain | Columns |
+| --- | --- | --- |
+| `hourly_2024.parquet` | zone × hour, 2024 | `hour, zone_id, yellow_pickups, yellow_dropoffs, fhvhv_pickups, fhvhv_dropoffs` (drop-offs by drop-off time; DST fall-back hour halved) |
+| `zone_distance_km.parquet` | zone pair (263 × 263) | `from_zone, to_zone, euclid_km, manhattan_km` between zone centroids (EPSG:2263); rivers and bridges are ignored |
+| `zone_centroids.csv` | zone | `zone_id, borough, zone, lon, lat, centroid_x, centroid_y, area_km2` |
+
+Supply for a decision at the start of hour `t` should come from drop-offs in hour `t-1` or earlier.
