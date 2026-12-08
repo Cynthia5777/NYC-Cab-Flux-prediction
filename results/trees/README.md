@@ -38,6 +38,23 @@ Tuned settings: `*_xgb_params.json`, `*_rf_params.json`.
 | XGBoost | lr 0.047, depth 5, mcw 7.9, subsample 0.58, colsample 0.68, lambda 0.21, alpha 4.3, gamma 0.15; 2,023 rounds (abs) | lr 0.035, depth 7, mcw 48, subsample 0.83, colsample 0.50, lambda 25, alpha 3.3, gamma 0.14; 2,505 rounds (abs) |
 | RF | 150 trees, max_features 0.5, min_samples_leaf 10, max_samples 0.5 | 150 trees, max_features 1.0, min_samples_leaf 8 (memory cap; tuned 3), max_samples 0.8 |
 
+## Which files come from which target
+
+The final models use the **absolute** target (`TARGET_DECISION.md`). Several outputs
+were written earlier by the **residual**-target runs (`y - same_hour_8wk_mean`), which
+are not part of the results:
+
+* Removed: the 2023 CV error breakdowns (`*_{xgb,rf}_breakdown_{borough,hour,demand_level,busy,fold}.csv`).
+  They were computed from the residual-target out-of-fold predictions; the absolute-target
+  CV runs saved only fold-level scores (`*_abs_cv_folds.csv`). Error breakdowns of the
+  final models are reported on the 2024 test in `results/evaluation/test2024_breakdown.csv`.
+* Kept as the documented target comparison: `*_{xgb,rf}_cv_folds.csv` and the `xgb` / `rf`
+  rows of `*_cv_summary.csv` (residual target) next to the `*_abs` files and rows.
+* Residual target, to be read with that caveat: `*_importance.csv` / `figures/*_importance.png`
+  (fold 5), `*_ablation.csv` / `figures/*_ablation.png`, `*_xgb_fold5_holdout_curve.csv`.
+  In particular the permutation importance of `same_hour_8wk_mean` is inflated, because the
+  residual model adds it back as the base of every prediction.
+
 ## Results (RMSE log1p, excluding empty zones; CV = mean of 5 folds; baselines and linear CV from results/linear)
 
 | model | yellow CV 2023 | yellow test 2024 | FHVHV CV 2023 | FHVHV test 2024 |
