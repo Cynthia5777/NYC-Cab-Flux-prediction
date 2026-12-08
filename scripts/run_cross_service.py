@@ -31,6 +31,10 @@ PRIVATE = OUT / "private"
 INPUT = ROOT / "results/trees/predictions"
 SERVICES = ("yellow", "fhvhv")
 MODELS = ("ridge", "xgb_abs")
+# Own 2024 models refitted here instead of using the supplied predictions. Yellow XGBoost
+# was originally trained on Linux x86 and does not reproduce bit-for-bit on this Mac, so
+# own and cross are both fitted on the same machine before they are compared.
+OWN_REFIT = (("yellow", "xgb_abs"),)
 
 
 def sha(path):
@@ -83,13 +87,13 @@ def prepare():
         del frame, p, expected
         gc.collect()
     pd.DataFrame(audit).to_csv(OUT / "input_prediction_audit.csv", index=False)
-    record = {"base_commit": "790b4f4", "inputs_sha256": input_hashes(),
+    record = {"base_commit": "27327ad", "inputs_sha256": input_hashes(),
               "feature_columns": feature_columns(), "cross_columns": feature_columns(DEFAULT_GROUPS + ["cross"]),
               "python": sys.version, "platform": platform.platform(),
               "packages": {n: importlib.metadata.version(n) for n in ("numpy", "pandas", "scikit-learn", "xgboost")},
               "seed": 0, "cv_tree_cap": 6000,
               "final_rounds_rule": "Use the main absolute-model CV mean for both own and cross; no retuning.",
-              "interpretation": "Cross-demand increment conditional on shared yellow+HVFHV congestion; own is not strictly own-data-only."}
+              "interpretation": "Cross-demand increment conditional on shared yellow+FHVHV congestion; own is not strictly own-data-only."}
     (OUT / "provenance.json").write_text(json.dumps(record, indent=2))
     print("Both prediction files match canonical rows and published scores.", flush=True)
 
@@ -107,6 +111,33 @@ def model_spec(service, name, variant, threads, final=False):
         rounds = int(round(table.loc["xgb_abs", "best_n_mean"]))
     return XGBFlux(**params, residual=False, n_estimators=6000, n_rounds=rounds,
                    random_state=0, n_jobs=threads), model_cols(cols)
+
+
+def fit_final(service, name, variant, threads, frame):
+    """Fit one 2024 model with the stage_final round rule; cache predictions and metrics."""
+    path = PRIVATE / f"{service}_{name}_{variant}_2024.parquet"
+    metric_path = PRIVATE / f"{service}_{name}_{variant}_final.json" if variant == "own" else PRIVATE / f"{service}_{name}_final.json"
+    if path.exists() and metric_path.exists():
+        return json.loads(metric_path.read_text())
+    print("Start", service, "2024", variant, name, flush=True)
+    model, cols = model_spec(service, name, variant, threads, final=True)
+    result = cv.evaluate(model, frame, cols, [cv.final_test_fold()], name=name,
+                         keep_models=True, score_train=False)
+    result.predictions[["ts", "zone_id", "pickups", "y", "yhat"]].to_parquet(path, index=False)
+    rec = dict(service=service, model=name, variant=variant,
+               best_n=int(result.fitted[0].best_n_) if name == "xgb_abs" else None,
+               platform=platform.platform(), **result.folds.iloc[0].to_dict())
+    metric_path.write_text(json.dumps(rec, indent=2))
+    del result, model
+    gc.collect()
+    return rec
+
+
+def own_predictions(service, model):
+    """Own 2024 predictions: refitted on this machine for OWN_REFIT, otherwise the supplied file."""
+    if (service, model) in OWN_REFIT:
+        return pd.read_parquet(PRIVATE / f"{service}_{model}_own_2024.parquet")
+    return load_predictions(service, model).drop(columns="model")
 
 
 def fit(service, threads):
@@ -137,24 +168,14 @@ def fit(service, threads):
     del train_frame
     final_records = []
     for name in MODELS:
-        path = PRIVATE / f"{service}_{name}_cross_2024.parquet"
-        metric_path = PRIVATE / f"{service}_{name}_final.json"
-        if path.exists() and metric_path.exists():
-            final_records.append(json.loads(metric_path.read_text()))
-            continue
-        print("Start", service, "2024 cross", name, flush=True)
-        model, cols = model_spec(service, name, "cross", threads, final=True)
-        result = cv.evaluate(model, frame, cols, [cv.final_test_fold()], name=name,
-                             keep_models=True, score_train=False)
-        result.predictions[["ts", "zone_id", "pickups", "y", "yhat"]].to_parquet(path, index=False)
-        rec = dict(service=service, model=name, variant="cross",
-                   best_n=int(result.fitted[0].best_n_) if name == "xgb_abs" else None,
-                   **result.folds.iloc[0].to_dict())
-        metric_path.write_text(json.dumps(rec, indent=2))
-        final_records.append(rec)
-        del result, model
-        gc.collect()
+        final_records.append(fit_final(service, name, "cross", threads, frame))
     pd.DataFrame(final_records).to_csv(OUT / f"{service}_final_cross.csv", index=False)
+    own_records = []
+    for name in MODELS:
+        if (service, name) in OWN_REFIT:
+            own_records.append(fit_final(service, name, "own", threads, frame))
+    if own_records:
+        pd.DataFrame(own_records).to_csv(OUT / f"{service}_final_own_refit.csv", index=False)
     print("FIT COMPLETE", service, flush=True)
 
 
@@ -209,6 +230,7 @@ def summarize():
     pd.DataFrame(reproduction).to_csv(OUT / "own_cv_reproduction.csv", index=False)
     paired = []
     bootstrap = []
+    refit_checks = []
     for (service, model, fold), g in full.groupby(["service", "model", "fold"]):
         g = g.set_index("variant")
         for scope in ("excl_empty", "all", "busy"):
@@ -228,7 +250,18 @@ def summarize():
         busy = cv.busy_zones(feature_frame)
         del feature_frame
         for model in MODELS:
-            own = load_predictions(service, model).drop(columns="model")
+            own = own_predictions(service, model)
+            if (service, model) in OWN_REFIT:
+                supplied = load_predictions(service, model).drop(columns="model")
+                check = supplied.merge(own, on=["ts", "zone_id"], suffixes=("_supplied", "_refit"), validate="one_to_one")
+                assert len(check) == len(own) == len(supplied)
+                for scope, mask in cv.scope_masks(check.zone_id, busy).items():
+                    a = cv.point_metrics(check.y_supplied[mask], check.yhat_supplied[mask])
+                    b = cv.point_metrics(check.y_refit[mask], check.yhat_refit[mask])
+                    refit_checks.append(dict(service=service, model=model, scope=scope,
+                                             supplied_rmse=a["rmse"], refit_rmse=b["rmse"],
+                                             max_abs_yhat_diff=float(np.abs(check.yhat_supplied - check.yhat_refit).max())))
+                del supplied, check
             cross = pd.read_parquet(PRIVATE / f"{service}_{model}_cross_2024.parquet")
             merged = own.merge(cross, on=["ts", "zone_id"],
                                suffixes=("_own", "_cross"), validate="one_to_one")
@@ -244,6 +277,7 @@ def summarize():
             gc.collect()
     intervals = pd.DataFrame(bootstrap)
     intervals.to_csv(OUT / "test2024_paired_bootstrap.csv", index=False)
+    pd.DataFrame(refit_checks).to_csv(OUT / "own_refit_check.csv", index=False)
     residuals = []
     zones = pd.read_csv(ROOT / "data/processed/zones.csv").set_index("zone_id")
     for model in MODELS:
