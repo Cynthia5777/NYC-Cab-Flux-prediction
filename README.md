@@ -32,6 +32,8 @@ then (optionally) use the forecasts to reposition vehicles with a linear program
 * `scripts/run_linear_models.py` – baselines, Ridge and Lasso on the 2023 CV folds for yellow and FHVHV:
   alpha paths, collinearity diagnostics, Lasso selection stability, solver benchmark against scikit-learn.
   Results in `results/linear/` (see its README).
+* `scripts/evaluate_models.py` – unified evaluation of all models (no re-training): CV and 2024 tables,
+  2024 error breakdowns, Diebold-Mariano tests, figures. Results in `results/evaluation/` (see its README).
 * `notebooks/01_features_cv_baseline.ipynb` – walkthrough for yellow and FHVHV.
 
 Feature tables are cached in `data/features/` (git-ignored); delete it or pass `refresh=True` to rebuild.
