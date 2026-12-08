@@ -1,0 +1,4 @@
+fleet,panel_rows,zero_pickup_cells,note
+yellow,4614072,2698128,"Dense zero cells: absent pickup groups, not proof of true zero demand during an outage"
+fhvhv,4614072,203644,"Dense zero cells: absent pickup groups, not proof of true zero demand during an outage"
+green,4614072,4200657,Dense zero cells include service restrictions; not evidence of zero citywide demand

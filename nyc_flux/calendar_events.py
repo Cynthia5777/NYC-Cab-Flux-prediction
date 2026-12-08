@@ -13,9 +13,9 @@ Holidays (feature group ``holidays``, part of the main model - the brief's "holi
   Veterans Day (as observed), Election Day, plus the religious / cultural
   holidays on which NYC public schools close (Lunar New Year, Good Friday,
   Eid al-Fitr, Eid al-Adha, Rosh Hashanah, Yom Kippur, Diwali) when they fall on
-  a weekday. Weekend occurrences are dropped: schools are closed anyway and the
-  data show no effect (daily volume within ~5% of normal), so they would only
-  dilute the flag. On weekdays both kinds cut the 7-9 am peak by 5-30%.
+  a weekday. Weekend occurrences are omitted from this closure-oriented feature group.
+  This is a modeling convention, not a claim that weekend cultural holidays
+  have no effect on demand.
 * ``holiday_eve_period``         - days around major holidays when commuting collapses
   but leisure travel peaks: Thanksgiving eve, Black Friday, Christmas Eve,
   Dec 26-30 and New Year's Eve.

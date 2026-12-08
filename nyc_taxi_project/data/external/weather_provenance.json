@@ -1,0 +1,21 @@
+{
+  "file": "../../../data/processed/weather_hourly_borough.csv",
+  "source": "Open-Meteo historical-weather API; team-maintained CSV snapshot",
+  "upstream_commit": "6a51b970a12d1ae43337db913cf978e7efcd41c9",
+  "snapshot_url": "https://raw.githubusercontent.com/Cynthia5777/NYC-Cab-Flux-prediction/6a51b970a12d1ae43337db913cf978e7efcd41c9/data/processed/weather_hourly_borough.csv",
+  "source_script": "../../../scripts/fetch_weather_borough.py",
+  "documentation": "https://open-meteo.com/en/docs/historical-weather-api",
+  "rows": 105264,
+  "boroughs": [
+    "Bronx",
+    "Brooklyn",
+    "EWR",
+    "Manhattan",
+    "Queens",
+    "Staten Island"
+  ],
+  "sha256": "48d1b11b5b8fe6ede62973820f109d6404669fc4082752b4172e3f87bbb9bf99",
+  "bytes": 5767891,
+  "note": "This is the CSV produced by the team script, not the original API response. Values are historical reanalysis/model products, not station observations.",
+  "used_for": "All numerical and categorical weather features in the unified study"
+}
