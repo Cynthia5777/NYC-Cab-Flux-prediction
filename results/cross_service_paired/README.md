@@ -18,6 +18,26 @@ Main score scope: excluding the six empty zones. Run on 2 CPU cores / 7 GB.
 | XGBoost (Main's tuned params, absolute target, early stopping cap 6000), 5-fold CV + 2024 test | complete |
 | Ridge / RF cross-service | not run (by plan) |
 
+## Figures
+
+Made by `scripts/cross_service_paired/plot_figures.py` from the CSVs in this folder.
+
+![Lagged correlation](figures/fig1_lagged_correlation.png)
+
+Deseasonalized yellow vs FHVHV correlation by lag: strong city-wide (0.70 at a one-hour lag), close to zero within zones (median 0.05).
+
+![Fold differences](figures/fig2_fold_differences.png)
+
+Cross minus own log RMSE per CV fold and on the 2024 test (below 0 = cross-service features help).
+
+![Relative improvement](figures/fig3_relative_improvement.png)
+
+Relative improvement of all five metrics, five-fold CV mean and 2024 test.
+
+![Cross coefficients](figures/fig4_cross_coefficients.png)
+
+OLS and Lasso (1-SE) coefficients of the three cross-service features on standardized inputs, one dot per CV fold.
+
 ## Files
 
 * `correlations_summary.csv`, `correlations_lagged_deseasonalized.csv` (k > 0: FHVHV leads yellow), `correlations_per_zone_*.csv`
@@ -25,6 +45,7 @@ Main score scope: excluding the six empty zones. Run on 2 CPU cores / 7 GB.
 * `<service>_lasso_cross_coefs.csv`, `summary_cross_coefficients.csv`: coefficients of the three x_* features (standardised and per log1p unit), non-zero frequency
 * `summary_own_vs_cross_{excl_empty,all}.csv`: means, relative improvement `(own - cross) / own`, folds where cross is better
 * `xgb_importance.csv`: XGBoost total-gain shares per (service, features, fold)
+* `figures/`: the four figures above
 * `run_log.txt`: per-run log lines (warnings removed)
 * per-run predictions (`xgb_pred_*.npy`) are written locally and git-ignored
 
