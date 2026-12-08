@@ -122,6 +122,17 @@ def split_masks(df: pd.DataFrame, fold: Fold) -> tuple[np.ndarray, np.ndarray]:
     return tr, va
 
 
+def eligible_mask(df: pd.DataFrame) -> np.ndarray:
+    """Return the rows accepted by the existing CV evaluation protocol."""
+    if SEASONAL_COL not in df:
+        raise KeyError(f"{SEASONAL_COL} is required for the seasonal baseline / MASE")
+    ok = (df[SEASONAL_COL].notna() & df[TARGET].notna()).to_numpy()
+    if "is_dst_anomaly" in df:
+        ok = ok & ~df["is_dst_anomaly"].to_numpy(dtype=bool)
+
+    return ok
+
+
 # ---------------------------------------------------------------------------
 # Metrics
 # ---------------------------------------------------------------------------
@@ -207,11 +218,7 @@ def evaluate(model, df: pd.DataFrame, feature_cols: list[str], folds: list[Fold]
     """
     folds = folds if folds is not None else make_folds()
     name = name or type(model).__name__
-    if SEASONAL_COL not in df:
-        raise KeyError(f"{SEASONAL_COL} is required for the seasonal baseline / MASE")
-    ok = (df[SEASONAL_COL].notna() & df[TARGET].notna()).to_numpy()
-    if "is_dst_anomaly" in df:
-        ok = ok & ~df["is_dst_anomaly"].to_numpy(dtype=bool)
+    ok = eligible_mask(df)
 
     busy = busy_zones(df)
     rows, preds, fitted = [], [], []
