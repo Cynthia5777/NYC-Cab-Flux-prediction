@@ -18,8 +18,9 @@
       "500": 0.24784399793271222
     },
     "absolute_target_check": {
-      "note": "max_features changed 1.0 -> 0.33 after the absolute-target tuning check (scripts/check_abs_tuning.py, check_abs_tuning_full.py): full-data 5-fold CV with min_samples_leaf 8, mean RMSE excl. empty 0.2387 -> 0.2352, better in 5/5 folds (decision tolerance 0.001 fixed before running). Decided on 2023 CV only.",
+      "note": "max_features changed 1.0 -> 0.33 after the absolute-target tuning check (scripts/check_abs_tuning.py, check_abs_tuning_full.py): full-data 5-fold CV with min_samples_leaf 8, mean RMSE excl. empty 0.2387 -> 0.2353, better in 5/5 folds (decision tolerance 0.001 fixed before running). Decided on 2023 CV only.",
       "previous_max_features": 1.0
-    }
+    },
+    "min_samples_leaf_note": "3 is the tuned value. Every full-data run (CV, importance, 2024 test, abs-tuning check) uses 8: run_tree_models.py raises it to fit the memory budget (--rf-mem-gb 6)."
   }
 }

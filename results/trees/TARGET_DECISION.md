@@ -32,5 +32,5 @@ post-hoc check with deviation features (`lag_1 - L`, ...) would belong in an
 appendix, not in the main results.
 
 Note (2026-12-08): the FHVHV RF row above used `max_features` 1.0. An absolute-target tuning
-check afterwards changed it to 0.33 (`abs_tuning_check/README.md`), giving CV 0.2352. The
+check afterwards changed it to 0.33 (`abs_tuning_check/README.md`), giving CV 0.2353. The
 target decision is unaffected.

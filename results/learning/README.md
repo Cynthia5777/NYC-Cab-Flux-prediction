@@ -58,10 +58,10 @@ Peak memory ranges from 1 to 5 GB. It mostly reflects the loaded feature table. 
 
 ## What the results show
 
-1. **Linear models have plenty of data.** Ridge and Lasso with 39 features change by less than 0.003 between 2% (about 35,000 rows) and 100%. Their error comes from model bias, not too little data.
+1. **Linear models stop improving early.** Ridge and Lasso with 39 features change by less than 0.003 between 2% (about 35,000 rows) and 100%.
 2. **Trees still benefit from more data, with diminishing returns.** Each doubling of the data improves XGBoost by about 0.002–0.006 log RMSE.
 3. **XGBoost beats RF at every size**, and the cost of RF on FHVHV grows fastest: 21 minutes at full size.
-4. **HistoricalMean needs the most data.** At small fractions, many zone × weekday × hour cells have very few observations.
+4. **HistoricalMean needs the most data.** It is the worst model at 2% and improves the most from 2% to 100% (Yellow 0.541 → 0.340, FHVHV 0.530 → 0.300).
 5. **The accuracy-cost trade-off is steep.** XGBoost trained on 10% of the data already beats Ridge trained on all of it, and costs about 15–18 seconds to fit. Going from 10% to 100% gains another 0.006–0.009 log RMSE for 30–40 times the fit time.
 
 These numbers come from a single validation month (November 2023) and a single seed. Very small differences, below about 0.002, should not be over-interpreted.

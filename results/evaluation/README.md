@@ -33,7 +33,7 @@ the same rows; `bias` = mean(prediction - actual), < 0 = under-prediction.
 | **XGBoost** | **0.3068 (0.007)** | **0.3566** | **0.2388** | **0.793** | **0.2275 (0.006)** | **0.2217** | **0.1500** | **0.645** |
 
 FHVHV random forest uses `max_features` 0.33 (changed from 1.0 after the absolute-target tuning check;
-requires the updated `results/trees/fhvhv_rf_abs_cv_folds.csv` and 2024 predictions).
+the CV and 2024 numbers above are from the 0.33 model).
 
 MAE in trips per zone-hour, 2024: yellow XGBoost 2.76 vs Ridge 3.12 vs historical mean 4.18;
 FHVHV 10.69 vs 12.05 vs 15.81.

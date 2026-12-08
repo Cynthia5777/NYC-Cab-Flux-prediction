@@ -14,7 +14,8 @@ more than **0.001** mean CV RMSE (log1p, excluding the six empty zones, 5 folds 
   (`{service}_xgb.csv`; FHVHV stopped after 23 of 30 configurations, the current settings
   were best among them).
 * RF: current settings and one-factor variations of `max_features`, `min_samples_leaf`,
-  `max_samples` (run on Cynthia's Mac; CSVs to be added).
+  `max_samples` (`{service}_rf.csv`, run on Cynthia's Mac). On the subsample the FHVHV RF uses
+  the tuned `min_samples_leaf` 3 (no memory cap needed); step 2 uses 8, as the final model.
 
 | service | model | current | best alternative | gain | folds |
 |---|---|---|---|---|---|
@@ -34,7 +35,7 @@ changed parameter (XGBoost cap 6000 with early stopping; FHVHV RF `min_samples_l
 |---|---|---|---|---|---|---|
 | yellow | XGBoost | 0.3068 | 0.3061 | 0.0007 | 5/5 | keep |
 | yellow | RF | 0.3130 | 0.3123 | 0.0007 | 5/5 | keep |
-| FHVHV | RF | 0.2387 | 0.2352 | 0.0035 | 5/5 | **change `max_features` 1.0 -> 0.33** |
+| FHVHV | RF | 0.2387 | 0.2353 | 0.0035 | 5/5 | **change `max_features` 1.0 -> 0.33** |
 
 The subsample gains shrink on full data (yellow XGBoost 0.0012 -> 0.0007).
 The FHVHV RF gain holds. After the change, the FHVHV RF CV,

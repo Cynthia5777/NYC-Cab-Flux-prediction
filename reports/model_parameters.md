@@ -1,7 +1,7 @@
 # Interpreting the final Random Forest and XGBoost settings
 
-This section describes the frozen feature-set-v1 experiments on main at
-`790b4f4`. It does not introduce a new parameter search. Both final tree
+This section describes the frozen feature-set-v1 experiments on main as of
+PR 22 (`790b4f4` plus the FHVHV RF `max_features` change). It does not introduce a new parameter search. Both final tree
 models predict **absolute log1p pickup demand** (`residual=False`), following
 the target comparison on 2023 cross-validation. The settings below come from
 the committed parameter JSONs and the final-training implementation, rather
@@ -113,7 +113,8 @@ CV/test implementation used 8 to satisfy the memory budget. The learning
 curve keeps 8 at every sample fraction, so changing data volume does not
 silently change model regularization. Yellow retains leaf size 10. The
 plateau comparison selected 150 trees as a cheaper setting within 0.0005
-log RMSE of the 500-tree reference. Therefore 150 is a cost–accuracy choice,
+log RMSE of the 500-tree reference (measured with the residual target and, for
+FHVHV, `max_features` 1.0; not re-measured at 0.33). Therefore 150 is a cost–accuracy choice,
 not evidence that larger forests necessarily overfit. The native categorical
 XGBoost treatment and RF's integer-coded categories also remain as implemented
 in main; these supplementary experiments do not change their encodings.
