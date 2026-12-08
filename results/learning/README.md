@@ -13,6 +13,7 @@ All runs start from main `790b4f4`, with feature set v1 (39 columns) and the fro
 - **Models:**
   - HistoricalMean, Ridge and Lasso (1-SE) use the alphas from `results/linear/meta.json`.
   - RF is fixed at 150 trees, with FHVHV `min_samples_leaf=8` as in main.
+  - FHVHV RF here uses the earlier setting `max_features=1.0`. After these runs, the final FHVHV RF was changed to `max_features=0.33` (absolute-target tuning check, `results/trees/abs_tuning_check/`); this curve was not rerun. All other models use the final settings.
   - XGBoost uses the absolute target with `n_estimators=6000` and **early-stops again at every sample size**, on the last two weeks of its training window. It never reached the 6,000 cap.
 - **Measurement:** Each fit runs in a fresh process with 3 threads. Peak memory is the process's total resident memory (RSS), sampled every 20 ms. It includes the loaded feature table, not only the model.
 - **Machine:** Apple M3 Pro (Mac15,6), 11 cores, 18 GB RAM, Python 3.12, scikit-learn 1.9.1, XGBoost 3.4.1. Up to two fits shared the machine at the same time, so times are indicative rather than exact benchmarks.
