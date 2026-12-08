@@ -359,8 +359,12 @@ def rf_memory_safe(params: dict, n_rows: int, budget_gb: float) -> dict:
 # Full-data CV, breakdowns, importance
 # ---------------------------------------------------------------------------
 
-def _models(service, args, df=None, residual=True, drop=(), n_rows=None):
-    """Tuned XGBoost and RF (None for a family that has not been tuned yet)."""
+def _models(service, args, df=None, residual=False, drop=(), n_rows=None):
+    """Tuned XGBoost and RF (None for a family that has not been tuned yet).
+
+    Absolute target by default, as in the final models (results/trees/TARGET_DECISION.md);
+    importance and ablation use this default.
+    """
     bp = best_params(service)
     xgb = XGBFlux(**bp["xgb"], residual=residual, drop_features=drop, n_estimators=args.xgb_cap,
                   n_jobs=args.n_jobs) if "xgb" in bp else None
@@ -397,7 +401,7 @@ def stage_cv(service: str, args) -> None:
         res.predictions.to_parquet(PRED / f"{service}_{name}_cv.parquet", index=False)
         for k, t in cv.breakdown(res).items():
             t.to_csv(OUT / f"{service}_{name}_breakdown_{k}.csv")
-        if kind == "xgb" and residual:
+        if kind == "xgb" and not residual:   # convergence record of the final (absolute) model
             meta = {"best_n": [m.best_n_ for m in res.fitted], "hit_cap": [bool(m.hit_cap_) for m in res.fitted],
                     "holdout_rmse": [m.holdout_rmse_ for m in res.fitted]}
             _update_params(service, "xgb_cv", meta)
