@@ -36,7 +36,7 @@ Tuned settings: `*_xgb_params.json`, `*_rf_params.json`.
 | | yellow | FHVHV |
 |---|---|---|
 | XGBoost | lr 0.047, depth 5, mcw 7.9, subsample 0.58, colsample 0.68, lambda 0.21, alpha 4.3, gamma 0.15; 2,023 rounds (abs) | lr 0.035, depth 7, mcw 48, subsample 0.83, colsample 0.50, lambda 25, alpha 3.3, gamma 0.14; 2,505 rounds (abs) |
-| RF | 150 trees, max_features 0.5, min_samples_leaf 10, max_samples 0.5 | 150 trees, max_features 1.0, min_samples_leaf 8 (memory cap; tuned 3), max_samples 0.8 |
+| RF | 150 trees, max_features 0.5, min_samples_leaf 10, max_samples 0.5 | 150 trees, max_features 0.33 (absolute-target check; was 1.0), min_samples_leaf 8 (memory cap; tuned 3), max_samples 0.8 |
 
 ## Which files come from which target
 
@@ -54,11 +54,21 @@ are not part of the results:
   (`*_sweep.csv`, `*_search.csv`, `*_rf_sweep.csv`, `figures/xgb_sweeps.png`,
   `figures/rf_tuning.png`) ran with the residual target. The absolute-target models reuse
   those settings, with the number of boosting rounds re-chosen by early stopping on the
-  absolute target. An absolute-target tuning check is reported separately.
+  absolute target.
+* Absolute-target tuning check (`scripts/check_abs_tuning.py` on the 20% subsample, then
+  `scripts/check_abs_tuning_full.py` on full data; results in `abs_tuning_check/`). Rule fixed
+  before running: change a setting only if it beats the current one by more than 0.001 mean CV
+  RMSE. Full-data CV: yellow XGBoost best alternative -0.0007 and yellow RF `max_features` 0.33
+  -0.0007 (kept); FHVHV XGBoost current settings best on the subsample (kept); **FHVHV RF
+  `max_features` 1.0 -> 0.33: 0.2387 -> 0.2352, 5/5 folds (changed)**. A likely reason: with every feature
+  available at every split, the 150 trees all split on the same strong level features
+  (`same_hour_8wk_mean`, `lag_1`) and stay highly correlated; fewer candidate features
+  decorrelate them. FHVHV RF CV, 2024 test, monthly bias, error slices and importance
+  were rerun with 0.33 (2026-12-08); the residual-target RF rows are unchanged.
 * Rerun with the absolute target on 2026-12-08 (`run_mac_importance_abs.log`,
   `run_mac_ablation_abs.log`): `*_importance.csv` / `figures/*_importance.png` (fold 5) and
-  `*_ablation.csv` / `figures/*_ablation.png`. The FHVHV RF in the importance run has
-  `min_samples_leaf` 5 (8 GB memory cap) instead of 8 in CV / test (6 GB cap).
+  `*_ablation.csv` / `figures/*_ablation.png`. The FHVHV RF importance was rerun after the
+  `max_features` change with the CV / test settings (`min_samples_leaf` 8).
   `*_xgb_fold5_holdout_curve.csv` is still from the residual run.
 
 ## Results (RMSE log1p, excluding empty zones; CV = mean of 5 folds; baselines and linear CV from results/linear)
@@ -70,7 +80,7 @@ are not part of the results:
 | historical mean | 0.3303 | 0.4279 | 0.2823 | 0.2847 |
 | Ridge | 0.3253 | 0.3718 | 0.2475 | 0.2437 |
 | Lasso (1-SE) | 0.3292 | 0.3766 | 0.2503 | 0.2460 |
-| RF | 0.3130 | 0.3603 | 0.2387 | 0.2332 |
+| RF | 0.3130 | 0.3603 | 0.2352 | 0.2291 |
 | **XGBoost** | **0.3068** | **0.3566** | **0.2275** | **0.2217** |
 
 MAE in trips per zone-hour on 2024: yellow XGBoost 2.76 vs Ridge 3.12; FHVHV

@@ -1,7 +1,7 @@
 {
   "rf": {
     "n_estimators": 150,
-    "max_features": 1.0,
+    "max_features": 0.33,
     "min_samples_leaf": 3,
     "max_samples": 0.8
   },
@@ -16,6 +16,10 @@
       "300": 0.2480025750937048,
       "400": 0.24790584173026292,
       "500": 0.24784399793271222
+    },
+    "absolute_target_check": {
+      "note": "max_features changed 1.0 -> 0.33 after the absolute-target tuning check (scripts/check_abs_tuning.py, check_abs_tuning_full.py): full-data 5-fold CV with min_samples_leaf 8, mean RMSE excl. empty 0.2387 -> 0.2352, better in 5/5 folds (decision tolerance 0.001 fixed before running). Decided on 2023 CV only.",
+      "previous_max_features": 1.0
     }
   }
 }
