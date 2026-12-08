@@ -29,8 +29,11 @@ the same rows; `bias` = mean(prediction - actual), < 0 = under-prediction.
 | historical mean | 0.3303 (0.010) | 0.4279 | 0.2732 | 0.907 | 0.2823 (0.022) | 0.2847 | 0.1942 | 0.835 |
 | Ridge | 0.3253 (0.009) | 0.3718 | 0.2572 | 0.854 | 0.2475 (0.008) | 0.2437 | 0.1640 | 0.705 |
 | Lasso (1-SE) | 0.3292 (0.010) | 0.3766 | 0.2596 | 0.862 | 0.2503 (0.008) | 0.2460 | 0.1653 | 0.711 |
-| random forest | 0.3130 (0.008) | 0.3603 | 0.2483 | 0.825 | 0.2387 (0.006) | 0.2332 | 0.1572 | 0.676 |
+| random forest | 0.3130 (0.008) | 0.3603 | 0.2483 | 0.825 | 0.2353 (0.007) | 0.2291 | 0.1548 | 0.666 |
 | **XGBoost** | **0.3068 (0.007)** | **0.3566** | **0.2388** | **0.793** | **0.2275 (0.006)** | **0.2217** | **0.1500** | **0.645** |
+
+FHVHV random forest uses `max_features` 0.33 (changed from 1.0 after the absolute-target tuning check;
+requires the updated `results/trees/fhvhv_rf_abs_cv_folds.csv` and 2024 predictions).
 
 MAE in trips per zone-hour, 2024: yellow XGBoost 2.76 vs Ridge 3.12 vs historical mean 4.18;
 FHVHV 10.69 vs 12.05 vs 15.81.
