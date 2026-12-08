@@ -30,7 +30,7 @@ respectively; L1 can set a score to zero, while L2 shrinks it continuously.
 `gamma` requires sufficient objective improvement before a split is accepted.
 These definitions follow the [official XGBoost parameter reference](https://xgboost.readthedocs.io/en/stable/parameter.html).
 
-| Frozen XGBoost setting | Yellow | HVFHV |
+| Frozen XGBoost setting | Yellow | FHVHV |
 |---|---:|---:|
 | Learning rate | 0.047151 | 0.034679 |
 | Maximum depth | 5 | 7 |
@@ -42,25 +42,33 @@ These definitions follow the [official XGBoost parameter reference](https://xgbo
 | Split penalty, gamma | 0.154888 | 0.136263 |
 | Final absolute-target rounds | 2,023 | 2,505 |
 
+**Target used in tuning.** The one-factor sweeps, the random search and the RF tuning in
+`scripts/run_tree_models.py` were all run with the **residual** target
+(`y - same_hour_8wk_mean`, the `XGBFlux`/`RFFlux` default at the time). The target was compared
+afterwards on full-data 2023 CV, and the final absolute-target models reuse the tuned settings;
+only the number of boosting rounds was re-chosen by early stopping on the absolute target. The
+sweep and search figures discussed below therefore describe residual-target fits. A separate
+absolute-target check of these settings is in `results/trees/abs_tuning_check/`.
+
 The team's [one-factor sweep figure](../results/trees/figures/xgb_sweeps.png)
 shows that larger learning rates and depths 10–12 deteriorated relative to
 the reference configuration. Stronger child-size and leaf penalties often
-helped, especially for HVFHV. This supports controlling complexity, but does
+helped, especially for FHVHV. This supports controlling complexity, but does
 not establish a universally optimal shallow tree: the one-factor depth sweep
 favored approximately 3–4, whereas the subsequent joint search selected
 depths 5 and 7 with different regularization and sampling settings. A
 one-factor optimum cannot be substituted into the final joint configuration
 without another controlled comparison.
 
-HVFHV's child-weight threshold is about six times Yellow's, and its L2
+FHVHV's child-weight threshold is about six times Yellow's, and its L2
 coefficient is much larger. A plausible interpretation is that its selected
 depth-7 configuration benefits from restricting smaller child regions and
 shrinking leaf adjustments more strongly. This is an interpretation of the
-joint tuning outcome, not proof that HVFHV demand is intrinsically noisier.
+joint tuning outcome, not proof that FHVHV demand is intrinsically noisier.
 The row/feature fractions, depth and penalties interact. In particular, the
-HVFHV setting uses more rows but fewer features per tree. The larger L1
+FHVHV setting uses more rows but fewer features per tree. The larger L1
 coefficient actually belongs to Yellow, so it would be inaccurate to call
-every HVFHV penalty stronger. The [parameter files and experiment notes](../results/trees/README.md)
+every FHVHV penalty stronger. The [parameter files and experiment notes](../results/trees/README.md)
 are the evidence for these service-specific settings.
 
 For each CV fit, `XGBFlux(n_estimators=6000)` holds out the last two weeks
@@ -69,7 +77,7 @@ It then refits on the entire training window using the selected number of
 rounds. The scored validation month does not determine early stopping. For
 the 2024 test, [stage_final](../scripts/run_tree_models.py) uses the rounded
 mean stopping count from the five **absolute-target** full-data CV fits:
-2,023 for Yellow and 2,505 for HVFHV. These small learning rates and many
+2,023 for Yellow and 2,505 for FHVHV. These small learning rates and many
 updates are consistent with incremental fitting; the counts are not a
 mechanical reciprocal of the rates. The residual-target counts stored under
 `xgb_cv` in the parameter JSONs must not be substituted for the absolute
@@ -88,7 +96,7 @@ ensemble at additional training and prediction cost.
 [Scikit-learn's RandomForestRegressor documentation](https://scikit-learn.org/stable/modules/generated/sklearn.ensemble.RandomForestRegressor.html)
 defines these controls.
 
-| Frozen Random Forest setting | Yellow | HVFHV |
+| Frozen Random Forest setting | Yellow | FHVHV |
 |---|---:|---:|
 | Trees | 150 | 150 |
 | max_features | 0.5 | 1.0 |
@@ -96,7 +104,7 @@ defines these controls.
 | max_samples | 0.5 | 0.8 |
 
 The team's [RF tuning figure](../results/trees/figures/rf_tuning.png) shows
-that HVFHV benefited more from a larger candidate-feature set and bootstrap
+that FHVHV benefited more from a larger candidate-feature set and bootstrap
 draw than Yellow. Its originally selected leaf size was 3, but the formal
 CV/test implementation used 8 to satisfy the memory budget. The learning
 curve keeps 8 at every sample fraction, so changing data volume does not
