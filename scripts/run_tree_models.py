@@ -11,9 +11,10 @@ read back from its CSV and skipped):
               subsample; seeded with the combination of the sweep optima.
     rf        Random forest one-factor sweeps (max_features, min_samples_leaf,
               max_samples) on the subsample, then the n_estimators plateau curve.
-    cv        Full-data 5-fold CV of the tuned models, residual target (main)
-              and absolute target (comparison); error breakdowns; feature
-              importance (gain / impurity and grouped permutation) on fold 5.
+    cv        Full-data 5-fold CV of the tuned models, absolute target (final
+              models) and residual target (documented comparison); error
+              breakdowns; feature importance (gain / impurity and grouped
+              permutation) on fold 5, absolute target.
     ablation  Drop one feature group at a time, full-data 5-fold CV (XGBoost;
               add RF with --ablation-models xgb rf). --ablation-lr 0.1 runs it
               with a larger learning rate (relative deltas only, ~4x faster).
@@ -507,6 +508,10 @@ def stage_final(service: str, args) -> None:
     ]
     if args.final_models:
         models = [t for t in models if t[0] in args.final_models]
+    else:
+        # The residual-target trees were a CV comparison only and are not scored on 2024;
+        # pass them via --final-models explicitly to run them anyway.
+        models = [t for t in models if t[0] not in ("rf", "xgb")]
     rows, preds = [], []
     for name, m, c in models:
         log(f"[{service}] final: {name}")
