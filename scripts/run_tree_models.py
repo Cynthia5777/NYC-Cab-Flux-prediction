@@ -183,7 +183,7 @@ def stage_sweep(service: str, args) -> None:
                 append_csv(path, {**by_key[key].to_dict(), "key": key, "param": param, "value": v})
                 pairs.add((param, float(v)))
                 continue
-            m = XGBFlux(**cfg, refit=False, n_jobs=args.n_jobs)
+            m = XGBFlux(**cfg, residual=True, refit=False, n_jobs=args.n_jobs)  # tuning ran on the residual target
             res = run_cv(m, df, cols, train_rows=sub, keep=True)
             rec = cv_record(res, key=key, param=param, value=v)
             append_csv(path, rec)
@@ -233,7 +233,7 @@ def stage_search(service: str, args) -> None:
         key = cfg_key(cfg)
         if key in seen:
             continue
-        m = XGBFlux(**cfg, refit=False, n_jobs=args.n_jobs)
+        m = XGBFlux(**cfg, residual=True, refit=False, n_jobs=args.n_jobs)  # tuning ran on the residual target
         res = run_cv(m, df, cols, train_rows=sub, keep=True)
         rec = cv_record(res, key=key, config=i, **cfg)
         append_csv(path, rec)
@@ -267,7 +267,7 @@ def stage_rf(service: str, args) -> None:
                 append_csv(path, {**by_key[key].to_dict(), "key": key, "param": param, "value": v})
                 pairs.add((param, float(v)))
                 continue
-            res = run_cv(RFFlux(**cfg, n_jobs=args.n_jobs), df, cols, train_rows=sub)
+            res = run_cv(RFFlux(**cfg, residual=True, n_jobs=args.n_jobs), df, cols, train_rows=sub)  # as tuned
             rec = cv_record(res, key=key, param=param, value=v)
             append_csv(path, rec)
             pairs.add((param, float(v)))
@@ -294,7 +294,7 @@ def stage_rf(service: str, args) -> None:
         for fold in cv.make_folds():
             tr, va = cv.split_masks(df, fold)
             tr, va = tr & ok & sub, va & ok
-            m = RFFlux(**{**best, "n_estimators": max(RF_PLATEAU_KS)}, n_jobs=args.n_jobs)
+            m = RFFlux(**{**best, "n_estimators": max(RF_PLATEAU_KS)}, residual=True, n_jobs=args.n_jobs)
             m.fit(df.loc[tr, cols], df.loc[tr, cv.TARGET])
             keep = ~np.isin(df.loc[va, "zone_id"], cv.EMPTY_ZONES)
             yv = df.loc[va, cv.TARGET].to_numpy()
@@ -500,9 +500,9 @@ def stage_final(service: str, args) -> None:
         ("historical_mean", HistoricalMean(), ["zone_id", "dow", "hour"]),
         ("ridge", GramRidge(num, cat, alpha=lin["ridge"]), num + cat),
         ("lasso_1se", GramLasso(num, cat, alpha=lin["lasso_1se"]), num + cat),
-        ("rf", RFFlux(**rfp, n_jobs=args.n_jobs), model_cols()),
+        ("rf", RFFlux(**rfp, residual=True, n_jobs=args.n_jobs), model_cols()),
         ("rf_abs", RFFlux(**rfp, residual=False, n_jobs=args.n_jobs), model_cols()),
-        ("xgb", XGBFlux(**bp["xgb"], n_rounds=n_res, n_jobs=args.n_jobs), model_cols()),
+        ("xgb", XGBFlux(**bp["xgb"], residual=True, n_rounds=n_res, n_jobs=args.n_jobs), model_cols()),
         ("xgb_abs", XGBFlux(**bp["xgb"], residual=False, n_rounds=n_abs, n_jobs=args.n_jobs), model_cols()),
     ]
     if args.final_models:

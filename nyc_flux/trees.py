@@ -3,22 +3,21 @@
 Both models are sklearn-style estimators (``fit(X, y)`` / ``predict(X)``) so
 they plug into :func:`nyc_flux.cv.evaluate` unchanged.
 
-Residual target
----------------
-Trees predict a piecewise-constant function of the features, so they cannot
-extrapolate beyond the target range seen in training: if 2024 demand is 7-8%
-above 2023 (yellow), an absolute-target forest stays at 2023 levels. By default
-both models therefore learn the *residual*
+Target
+------
+The final models fit the absolute target ``y`` (``residual=False``, the default),
+chosen on the 2023 CV (results/trees/TARGET_DECISION.md). ``residual=True`` fits
+the residual
 
     r = y - same_hour_8wk_mean
 
-(log1p scale) and predict ``same_hour_8wk_mean + f(X)``. The baseline moves
-with the data, the trees only learn the (bounded) deviations from it.
-``residual=False`` fits the absolute target instead (CV comparison).
+(log1p scale) and predicts ``same_hour_8wk_mean + f(X)``; it was the original plan
+(trees cannot extrapolate beyond the training range, so a moving baseline was meant
+to carry level shifts) and is kept for the documented target comparison.
 
-The baseline column must be present in ``X``. ``drop_features`` removes
-columns from the tree inputs while keeping them available as the baseline,
-which is how the feature-group ablation drops the ``rolling`` group.
+``drop_features`` removes columns from the tree inputs (used by the feature-group
+ablation). In the residual model the baseline column stays available as the offset
+even when it is dropped as a feature.
 
 Encodings
 ---------
@@ -64,9 +63,9 @@ class _ResidualMixin:
 
 
 class XGBFlux(_ResidualMixin, BaseEstimator, RegressorMixin):
-    """XGBoost (``tree_method="hist"``) with residual target and early stopping."""
+    """XGBoost (``tree_method="hist"``) with early stopping; absolute or residual target."""
 
-    def __init__(self, residual: bool = True, base_col: str = BASE_COL, drop_features=(),
+    def __init__(self, residual: bool = False, base_col: str = BASE_COL, drop_features=(),
                  learning_rate: float = 0.1, max_depth: int = 8, min_child_weight: float = 1.0,
                  subsample: float = 0.8, colsample_bytree: float = 0.8, reg_lambda: float = 1.0,
                  reg_alpha: float = 0.0, gamma: float = 0.0, max_bin: int = 256,
@@ -171,9 +170,9 @@ class XGBFlux(_ResidualMixin, BaseEstimator, RegressorMixin):
 
 
 class RFFlux(_ResidualMixin, BaseEstimator, RegressorMixin):
-    """scikit-learn random forest on the residual (or absolute) target."""
+    """scikit-learn random forest on the absolute (or residual) target."""
 
-    def __init__(self, residual: bool = True, base_col: str = BASE_COL, drop_features=(),
+    def __init__(self, residual: bool = False, base_col: str = BASE_COL, drop_features=(),
                  n_estimators: int = 300, max_features: float | str | None = 0.33,
                  min_samples_leaf: int = 10, max_samples: float | None = 0.3,
                  n_jobs: int = -1, random_state: int = 0):

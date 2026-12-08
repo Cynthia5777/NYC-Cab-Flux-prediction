@@ -91,7 +91,10 @@ MAE in trips per zone-hour on 2024: yellow XGBoost 2.76 vs Ridge 3.12; FHVHV
   (absorbed by lags and rolling features). Dropping `weather` improves CV
   (-0.0007 / -0.0008; 5/5 and 4/5 folds); main results keep v1 unchanged, as this
   was seen after the fact. (The earlier residual-target ablation showed `rolling`
-  at +0.023 because there the same-hour mean was also the base of every prediction.)
+  at +0.023: that model keeps the same-hour mean as its offset but, with the group
+  dropped, no longer sees it as a feature, so its trees cannot measure how far the
+  recent lags are from the offset; trees split on one feature at a time and fit such
+  differences poorly. The absolute model predicts the level from the lags directly.)
 * Trees gain most over Ridge on holidays (federal holiday early morning:
   -0.12 RMSE yellow), zero-demand hours and the busiest zones; they lose on
   zone-level surges (yellow) and on 1-19 trip hours.
