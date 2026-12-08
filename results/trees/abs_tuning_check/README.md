@@ -14,7 +14,7 @@ more than **0.001** mean CV RMSE (log1p, excluding the six empty zones, 5 folds 
   (`{service}_xgb.csv`; FHVHV stopped after 23 of 30 configurations, the current settings
   were best among them).
 * RF: current settings and one-factor variations of `max_features`, `min_samples_leaf`,
-  `max_samples` (`{service}_rf.csv`, run on Cynthia's Mac). On the subsample the FHVHV RF uses
+  `max_samples` (`{service}_rf.csv`). On the subsample the FHVHV RF uses
   the tuned `min_samples_leaf` 3 (no memory cap needed); step 2 uses 8, as the final model.
 
 | service | model | current | best alternative | gain | folds |
