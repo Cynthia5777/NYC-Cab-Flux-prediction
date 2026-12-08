@@ -44,43 +44,46 @@ FHVHV 10.69 vs 12.05 vs 15.81.
    in RMSE on CV and on 2024 for both services; XGBoost beats RF on every CV fold. The
    exception is yellow Ridge vs the historical mean in 2023 CV: close in RMSE (0.325 vs
    0.330; the historical mean wins fold 4) and the historical mean has the *lower* CV MAE
-   (0.209 vs 0.212, better on 3/5 folds). Yellow is 61% zeros, and the historical mean predicts
-   small values that are hard to beat on MAE. On 2024 Ridge wins clearly (0.372 vs 0.428),
-   because the historical mean cannot follow the 2024 level shift (finding 4). The
+   (0.209 vs 0.212, better on 3/5 folds). Yellow is 61% zeros. On 2024 Ridge wins clearly (0.372 vs 0.428);
+   the historical mean under-predicts 2024 by 0.106 (finding 4). The
    2024 gaps are not day-to-day noise: Diebold-Mariano on daily mean squared error
    (Newey-West, 7 lags) rejects equal accuracy for XGBoost against every model (|DM| >= 5.9,
    p < 1e-8); XGBoost beats RF on 79% of 2024 days (yellow) and 99% (FHVHV), Ridge on 96% / 99.7%.
 2. **CV predicted 2024 well for FHVHV, not for yellow.** FHVHV 2024 errors are slightly
    *below* CV for every model. Yellow errors rise by about 0.05 for every model, including
-   the seasonal naive (0.440 -> 0.510), so the cause is the data, not over-fitting:
-   2024 yellow demand grew (+10.7% on the log level, strongest in Brooklyn/Bronx), which
-   moved zone-hours from 0 trips (61% -> 54%) to 1-4 trips (19% -> 24%), the hardest bin
-   on the log scale. The model ranking and the relative gains are unchanged.
+   the seasonal naive (0.440 -> 0.510), which has no fitted parameters. In 2024 yellow
+   demand grew: mean log1p pickups per zone-hour +0.107 (all hours with an observed target,
+   six empty zones excluded; a difference of mean logs, not a percentage), largest in Brooklyn
+   (+0.21; Queens +0.10, Bronx +0.09, Manhattan +0.07); annual total pickups +7.7% (feature-
+   engineering report). The share of
+   zone-hours with 0 trips fell (61% -> 54%) while 1-4 trips rose (19% -> 24%). The model
+   ranking and the relative gains are unchanged.
 3. **MASE vs relative MAE.** Yellow 2024 MASE is > 1 for every model (XGBoost 1.05) because
    its denominator is the 2023 in-sample naive error (0.228), while 2024 is harder for
    every forecaster. On the same 2024 rows XGBoost's MAE is 21% below the seasonal naive
-   (`rel_mae_seasonal` 0.79; FHVHV 0.64). Both are reported; the relative MAE is the fair
-   "better than last week?" number under drift.
+   (`rel_mae_seasonal` 0.79; FHVHV 0.64). Both are reported.
 4. **Level shift shows up as bias.** Historical mean under-predicts yellow 2024 by 0.106
-   log points (= the demand growth, it never updates). XGBoost -0.030, RF -0.004, Ridge
+   log points (yellow mean log1p level: +0.107, finding 2). XGBoost -0.030, RF -0.004, Ridge
    +0.007. FHVHV biases are all within +-0.005 for the learned models.
 5. **By hour.** All models are worst in the morning ramp for yellow (06-09) and at night
    for FHVHV (01-04, low counts); the gain of the learned models over the historical mean
-   is largest at those hours. Trees gain most over Ridge at night (yellow 02:00: 0.301 vs 0.341).
-6. **By borough.** Manhattan gains most from XGBoost (yellow 0.324 vs Ridge 0.352). FHVHV
+   is largest at those hours. Among hours of the day, XGBoost's gain over Ridge is largest at
+   night (yellow 01:00-02:00: 0.04, e.g. 02:00 0.301 vs 0.341).
+6. **By borough.** Among yellow boroughs, XGBoost's gain over Ridge is largest in Manhattan
+   (0.324 vs 0.352). FHVHV
    at EWR (almost no pickups) is the one slice where Ridge is clearly worst (0.147 vs
-   0.03): a linear model cannot predict an exact zero for one zone.
+   0.03).
 7. **By demand level** (slices on the *actual* value, so low bins favour under- and high
    bins over-prediction by construction). Trees win on 0-trip and 20+ trip hours; for
-   yellow 1-19 trips Ridge is best (0.50 vs XGBoost 0.53), the trees shrink more toward 0
-   there (bias -0.34 vs -0.26).
+   yellow 1-19 trips Ridge is best (0.50 vs XGBoost 0.53), the trees have the larger
+   negative bias there (-0.34 vs -0.26).
 8. **Unusually busy periods.** City-wide busy hours (top 5% of 2024 hours by total
    pickups) are *not* harder than other hours (yellow XGBoost 0.357 vs 0.357; FHVHV 0.207
-   vs 0.222): they are regular rush hours that the features anticipate. Zone surges
+   vs 0.222). Zone surges
    (zone-hours above the zone's own 95th percentile) are hard for every model and all
    under-predict them (yellow RMSE 0.75-0.79, bias about -0.65; FHVHV 0.26-0.31). For
    yellow surges Ridge is best, for FHVHV surges XGBoost. Holidays: federal holidays are the
-   hardest day type (yellow XGBoost 0.400 vs 0.351 on weekdays) and the place where trees
-   gain most over Ridge (FHVHV 0.266 vs 0.354).
+   hardest day type (yellow XGBoost 0.400 vs 0.351 on weekdays) and, among day types, the one
+   where XGBoost's gain over Ridge is largest (yellow 0.400 vs 0.452; FHVHV 0.266 vs 0.354).
 9. **Rain.** Errors rise only slightly with rain in the previous hour (FHVHV XGBoost 0.221
-   dry vs 0.241 heavy rain), consistent with the lags already carrying weather effects.
+   dry vs 0.241 heavy rain).
