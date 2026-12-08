@@ -108,9 +108,7 @@ that, with the residual target, FHVHV favoured a larger candidate-feature set an
 draw than Yellow. The absolute-target check
 ([results/trees/abs_tuning_check](../results/trees/abs_tuning_check/README.md)) reversed the
 `max_features` choice for FHVHV: 0.33 beats 1.0 by 0.0035 CV RMSE on full data (5/5 folds),
-so the final FHVHV RF uses 0.33. A likely reason is that with every feature available at every
-split, the trees all split on the same strong level features and stay highly correlated, so
-averaging them removes less variance. Its originally selected leaf size was 3, but the formal
+so the final FHVHV RF uses 0.33. Its originally selected leaf size was 3, but the formal
 CV/test implementation used 8 to satisfy the memory budget. The learning
 curve keeps 8 at every sample fraction, so changing data volume does not
 silently change model regularization. Yellow retains leaf size 10. The

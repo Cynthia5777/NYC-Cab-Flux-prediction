@@ -60,10 +60,8 @@ are not part of the results:
   before running: change a setting only if it beats the current one by more than 0.001 mean CV
   RMSE. Full-data CV: yellow XGBoost best alternative -0.0007 and yellow RF `max_features` 0.33
   -0.0007 (kept); FHVHV XGBoost current settings best on the subsample (kept); **FHVHV RF
-  `max_features` 1.0 -> 0.33: 0.2387 -> 0.2352, 5/5 folds (changed)**. A likely reason: with every feature
-  available at every split, the 150 trees all split on the same strong level features
-  (`same_hour_8wk_mean`, `lag_1`) and stay highly correlated; fewer candidate features
-  decorrelate them. FHVHV RF CV, 2024 test, monthly bias, error slices and importance
+  `max_features` 1.0 -> 0.33: 0.2387 -> 0.2352, 5/5 folds (changed)**.
+  FHVHV RF CV, 2024 test, monthly bias, error slices and importance
   were rerun with 0.33 (2026-12-08); the residual-target RF rows are unchanged.
 * Rerun with the absolute target on 2026-12-08 (`run_mac_importance_abs.log`,
   `run_mac_ablation_abs.log`): `*_importance.csv` / `figures/*_importance.png` (fold 5) and

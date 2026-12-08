@@ -36,7 +36,7 @@ changed parameter (XGBoost cap 6000 with early stopping; FHVHV RF `min_samples_l
 | yellow | RF | 0.3130 | 0.3123 | 0.0007 | 5/5 | keep |
 | FHVHV | RF | 0.2387 | 0.2352 | 0.0035 | 5/5 | **change `max_features` 1.0 -> 0.33** |
 
-The subsample gains shrink on full data (yellow XGBoost 0.0012 -> 0.0007), as expected for
-the best of many configurations. The FHVHV RF gain holds. After the change, the FHVHV RF CV,
+The subsample gains shrink on full data (yellow XGBoost 0.0012 -> 0.0007).
+The FHVHV RF gain holds. After the change, the FHVHV RF CV,
 2024 test, monthly bias, error slices and fold-5 importance were rerun (2026-12-08);
 `../fhvhv_rf_abs_cv_folds.csv` now holds the `max_features` 0.33 run.
