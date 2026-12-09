@@ -16,7 +16,31 @@ Main score scope: excluding the six empty zones. Run on 2 CPU cores / 7 GB.
 | OLS (alpha = 0, min-norm pseudo-inverse on the shared Gram matrix), 5-fold CV + 2024 test | complete |
 | Lasso, Main's 1-SE alpha (yellow 0.00562, FHVHV 0.001), 5-fold CV + 2024 test | complete |
 | XGBoost (Main's tuned params, absolute target, early stopping cap 6000), 5-fold CV + 2024 test | complete |
+| congestion robustness (own-only vs pooled congestion), OLS / Lasso, 5-fold CV + 2024 test | complete |
 | Ridge / RF cross-service | not run (by plan) |
+
+## Robustness: the shared congestion feature
+
+`zone_rel_speed` is computed from the trips of both services ending in the zone in the last hour. It is
+treated as a road-environment variable (like weather) and kept in both the own and the cross model, so
+own vs cross isolates the value of the other service's *demand*. `congestion_robustness.py` rebuilds it from
+the predicted service's own trips only (same function and settings) and refits OLS and Lasso (1-SE) on four
+designs. Correlation of own-only with pooled congestion: yellow 0.57 (FHVHV is 86% of the pooled trips),
+FHVHV 0.98.
+
+Log RMSE improvement x 10^-3, OLS (folds where it helps):
+
+| | via congestion (own strict -> own v1) | via demand (own v1 -> cross v1) | demand gain, strict congestion |
+|---|---|---|---|
+| Yellow, 5-fold CV | 0.19 (5/5) | 0.36 (5/5) | 0.39 (5/5) |
+| Yellow, 2024 test | 0.13 | 0.56 | 0.58 |
+| FHVHV, 5-fold CV | 0.01 (5/5) | 0.23 (5/5) | 0.23 (5/5) |
+| FHVHV, 2024 test | 0.01 | 0.30 | 0.30 |
+
+The cross-service demand gain hardly depends on how congestion is measured. For yellow about a third of
+the value of FHVHV data comes through a better congestion measurement. Lasso shows the same pattern (yellow
+keeps no x_* feature). Linear models only: XGBoost's cross-machine run-to-run variation (~0.3-0.5 x 10^-3 per
+fold) is larger than the congestion effect. Files: `congestion_robustness_{folds,summary}.csv`.
 
 ## Figures
 
