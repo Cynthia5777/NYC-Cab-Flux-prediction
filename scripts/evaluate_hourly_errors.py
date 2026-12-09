@@ -62,6 +62,10 @@ def validate_mapping(frame):
 
 
 def model_for(service, name, fold, jobs):
+    if name == "ols":
+        from evaluate_training_size import model_for as benchmark_model
+
+        return benchmark_model(service, name, jobs)
     if name in ("seasonal_naive_lag168", "same_hour_8wk_mean"):
         col = cv.SEASONAL_COL if name == "seasonal_naive_lag168" else name
         return SeasonalNaive(col), [col]
@@ -156,7 +160,7 @@ def make_prediction(service, model, fold, panel, tr, va, jobs, rounds_path):
         estimator, cols = model_for(service, model, fold, jobs)
         data = read_panel(service, cols, [("ts", "<", fold.val_end)])
     assert len(data) == len(panel)
-    source = "refit_main_protocol"
+    source = "refit_ols_feature_v1" if model == "ols" else "refit_main_protocol"
     if model in ("seasonal_naive_lag168", "same_hour_8wk_mean", "historical_mean"):
         source = "recomputed_baseline"
     if model == "xgb_abs" and fold.name != "test" and rounds_path:
@@ -185,8 +189,8 @@ def score(service, model, fold_name, out, jobs, rounds):
     labels(panel)
     tr, va = cv.split_masks(panel, fold)
     eligible = cv.eligible_mask(panel)
-    tr &= eligible
-    va &= eligible
+    tr = tr & eligible
+    va = va & eligible
     pred, source, best = make_prediction(service, model, fold, panel, tr, va, jobs, rounds)
     assert len(pred) == va.sum() and np.isfinite(pred).all()
     val = panel.loc[va, ["zone_id", "pickups", "hour", "block", "weekpart", "day_type"]].copy()
@@ -235,8 +239,11 @@ def main():
     ap.add_argument("--rounds-from", type=Path)
     ap.add_argument("--worker", nargs=3, help=argparse.SUPPRESS)
     ap.add_argument("--report-only", action="store_true")
-    ap.add_argument("--focus-only", action="store_true",
-                    help="Run only Interpretable Linear and XGBoost")
+    subset = ap.add_mutually_exclusive_group()
+    subset.add_argument("--focus-only", action="store_true",
+                        help="Run only Interpretable Linear and XGBoost")
+    subset.add_argument("--ols-only", action="store_true",
+                        help="Run only the unpenalized Feature Set v1 OLS baseline")
     args = ap.parse_args()
     out = args.out.resolve()
     (out / "checkpoints").mkdir(parents=True, exist_ok=True)
@@ -251,10 +258,11 @@ def main():
     env = dict(os.environ, OPENBLAS_NUM_THREADS=str(args.jobs), OMP_NUM_THREADS=str(args.jobs),
                MKL_NUM_THREADS=str(args.jobs))
     opts = ["--rounds-from", str(args.rounds_from.resolve())] if args.rounds_from else []
+    models = ("ols",) if args.ols_only else FOCUS_MODELS if args.focus_only else MODELS
     with (out / ".run.lock").open("a") as lock:
         fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         for window in ("test", *(f for f in FOLDS if f != "test")):
-            for model in (FOCUS_MODELS if args.focus_only else MODELS):
+            for model in models:
                 updated = False
                 for service in SERVICES:
                     args_job = [service, model, window]
@@ -278,6 +286,7 @@ METRICS = ["mae", "rmse", "mase", "bias", "relative_mae_seasonal", "raw_mae",
            "mean_pickups", "std_pickups", "zero_ratio"]
 DISPLAY = dict(zip(MODELS, ["Seasonal naive", "8-week mean", "Historical mean", "Ridge",
                            "Interpretable linear", "Lasso", "XGBoost", "Random forest"]))
+DISPLAY["ols"] = "OLS"
 
 
 def measure(d):
@@ -297,6 +306,8 @@ def measure(d):
 
 
 def original_totals(service, model, fold, scope):
+    if model == "ols":
+        return {}
     if model == "interpretable":
         if fold == "test":
             return {}
@@ -358,7 +369,7 @@ def comparisons(hours, blocks):
     for view, data in [("hour", hours), ("block", blocks)]:
         keys = ["service", "period", "scope", *DIMS[view]]
         tab = data[data.demand.eq("all") & ((data.period != "cv2023") | data.folds_completed.eq(5))]
-        for baseline in ("seasonal_naive_lag168", "ridge", "interpretable"):
+        for baseline in ("seasonal_naive_lag168", "ridge", "interpretable", "ols"):
             b = tab.loc[tab.model.eq(baseline), keys + ["rmse"]].rename(columns={"rmse": "baseline_rmse"})
             candidates = ["lasso_1se", "rf_abs", "xgb_abs"]
             if baseline == "seasonal_naive_lag168":
@@ -497,7 +508,7 @@ def write_report(out, total, demand, blocks, calendars, imp, audit, count):
     delta = audit[["mae_delta", "rmse_delta"]].abs().max()
     lines = [
         "# Section 4 · Error by Hour", "",
-        f"**已完成 {count}/96 项**。两个车种、八个模型分别使用 2024 完整测试集与 2023 年五折 CV。", "",
+        f"**已完成 {count} 项**。按车型、模型及验证窗口记录。", "",
         "基于 main 提交 `790b4f4a711adbf0fd9b8498da4bf11fa20ae7e3`。使用 v1 特征、原划分、"
         "既定清洗和超参数，预测目标为 log1p(pickups)。主范围排除六个 EMPTY_ZONES，"
         "补充范围涵盖全部 263 区。2024 年七个模型直接复用用户提供的 Google Drive 逐样本 Parquet。可解释线性模型和 2023 CV 缺少预测文件，"
@@ -524,7 +535,7 @@ def write_report(out, total, demand, blocks, calendars, imp, audit, count):
         "|---|---:|---:|---:|---:|",
     ]
     done = audit[audit.scope.eq("all")].groupby(["service", "model", "period"]).size()
-    for model in MODELS:
+    for model in (*MODELS, "ols"):
         status = [f"{done.get((service, model, period), 0)}/{expected}" for service in SERVICES
                   for period, expected in (("test2024", 1), ("cv2023", 5))]
         lines.append("| " + " | ".join([DISPLAY[model], *status]) + " |")
@@ -557,7 +568,7 @@ def write_report(out, total, demand, blocks, calendars, imp, audit, count):
         t = total[sel]
         if t.empty:
             continue
-        model = next(m for m in ("xgb_abs", "rf_abs", "ridge", "seasonal_naive_lag168") if m in t.model.values)
+        model = next(m for m in ("xgb_abs", "rf_abs", "ridge", "seasonal_naive_lag168", "ols") if m in t.model.values)
         t = t.loc[t.model.eq(model)].sort_values("hour").set_index("hour")
         patterns[service] = (model, t.rmse.idxmax(), t.rmse.idxmin())
         flt = dict(service=service, period="test2024", scope="excl_empty", model=model)
