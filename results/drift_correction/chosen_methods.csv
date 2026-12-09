@@ -1,0 +1,9 @@
+service,model,variant,chosen_on,level,window_h,shrink_k,cv_rmse_none,cv_rmse_corrected
+yellow,ridge,static_bc,cvstatic,zone,168,168.0,0.32530966468165956,0.3240518217551801
+yellow,ridge,rolling_bc,cv,zone,168,168.0,0.32505148600569744,0.32387267718409407
+yellow,xgb_abs,static_bc,cvstatic,zone,168,168.0,0.3078616095162114,0.30721464496673984
+yellow,xgb_abs,rolling_bc,cv,zone,168,168.0,0.3066196198798731,0.30621513237324965
+fhvhv,ridge,static_bc,cvstatic,zone,168,24.0,0.24806952453515196,0.2464194369890964
+fhvhv,ridge,rolling_bc,cv,zone,168,24.0,0.24752145567697637,0.24632248263909082
+fhvhv,xgb_abs,static_bc,cvstatic,zone,336,168.0,0.22929019010273136,0.22847218923937523
+fhvhv,xgb_abs,rolling_bc,cv,zone,168,168.0,0.2272157479364565,0.2267890375596524
