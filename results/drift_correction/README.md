@@ -1,30 +1,37 @@
 # Correcting the 2023 -> 2024 drift (yellow and FHVHV)
 
+**This is an extension. The main results remain the models trained once on 2023;
+nothing here changes them.** Monthly retraining trains on 2024 data, which is a
+different protocol from the main 2024 test.
+
 Code: `scripts/drift_correction.py` (predictions, corrections, metrics, figures),
 `scripts/drift_dispatch.py` (dispatch LP; needs `scripts/run_dispatch.py` from PR 17).
-Drift diagnosis (PSI, borough drift, baseline bias): PR 10 report,
-`scripts/dq_drift.py`, figures `fig15`-`fig18` of `report/feature_engineering_report.pdf`.
+Drift diagnosis (PSI, borough drift, baseline bias): `scripts/eda/dq_drift.py`,
+statistics `reports/feature_engineering/dq_drift_stats.json`, figures
+`reports/feature_engineering/figs/fig15_drift_borough.png` to `fig18_drift_psi.png`,
+report `reports/feature_engineering/feature_engineering_report.pdf`.
 
 ## Problem
 
-The final models are trained once on 2023 and scored on all of 2024. Yellow demand
-is ~11% higher in 2024 (log level +0.107). The absolute-target XGBoost
-(`xgb_abs`) under-predicts yellow by 0.03-0.05 log points in most months
-(`results/trees/README.md`); Ridge and RF stay near zero. FHVHV (+0.043) has no
-such bias. Nobody had tried to correct it.
+The final models are trained once on 2023 and scored on all of 2024. Yellow total
+pickups grew 7.7% from 2023 to 2024 (37.6M -> 40.5M); the mean log1p pickups per
+zone-hour rose by +0.107 (a difference of mean logs, not a percentage;
+`results/trees/README.md`). The absolute-target XGBoost (`xgb_abs`) has a mean bias
+of -0.030 on yellow 2024, -0.006 to -0.048 by month; Ridge (+0.007) and RF (-0.004)
+stay near zero. FHVHV (mean log level +0.043, total +3.0%) has no such bias.
 
 ## Three ways to handle drift, compared head to head
 
 | | what changes | when it is decided | cost |
 |---|---|---|---|
-| **Residual target** (team's earlier try, `XGBFlux(residual=True)`) | the *model*: trees learn `y - same_hour_8wk_mean` instead of `y`, so the level is carried by a moving baseline | once, at training (2023) | one fit |
+| **Residual target** (tested during model selection, not used in the final models; `XGBFlux(residual=True)`) | the *model*: trees learn `y - same_hour_8wk_mean` instead of `y`, so the level is carried by a moving baseline | once, at training (2023) | one fit |
 | **Online bias correction** (new) | nothing in the model; a correction layer adds the trailing mean of *realized* errors to each forecast | every hour, from errors already observed | negligible (< 1 s/year) |
 | **Monthly rolling retraining** (new) | the training data: refit every month on all data up to the previous month | monthly | 11 extra full fits |
 
-The residual target is a guess, made in advance, about *why* forecasts would drift
-(the level moves and trees cannot extrapolate). The two new methods do not
-guess: bias correction measures the error the model is actually making right now
-and subtracts it; rolling retraining lets the trees see 2024 data.
+The residual target changes the model in advance, so that a moving baseline
+carries level shifts. Bias correction leaves the model unchanged and subtracts the
+error it has recently made; rolling retraining lets the trees see 2024 data. The
+residual-target row on 2024 is an after-the-fact comparison.
 
 ## Method
 
@@ -59,15 +66,17 @@ intervals for differences by resampling the 366 days of 2024 with replacement
 
 ## Results on 2024 (RMSE of log1p excluding the six empty zones unless noted)
 
-XGBoost (`xgb_abs`, the team's final model):
+XGBoost (`xgb_abs`, the final model; log MAE = MAE of log1p):
 
-| | yellow RMSE | yellow mean bias | yellow MAE (trips) | FHVHV RMSE | FHVHV mean bias | FHVHV MAE (trips) | extra compute |
-|---|---:|---:|---:|---:|---:|---:|---|
-| trained once on 2023 (team's result) | 0.3566 | -0.030 | 2.762 | 0.2217 | +0.002 | 10.69 | - |
-| residual target, trained once | 0.3571 | -0.030 | 2.782 | 0.2226 | +0.004 | 10.77 | - |
-| + online bias correction | 0.3535 | +0.001 | 2.768 | 0.2214 | -0.000 | 10.67 | < 0.2 s |
-| monthly retraining | 0.3525 | -0.015 | 2.743 | 0.2209 | +0.001 | 10.64 | 1.9 h / 2.8 h |
-| monthly retraining + bias correction | **0.3514** | +0.001 | 2.746 | **0.2207** | +0.000 | **10.60** | same |
+| | yellow RMSE | yellow log MAE | yellow mean bias | yellow MAE (trips) | FHVHV RMSE | FHVHV log MAE | FHVHV mean bias | FHVHV MAE (trips) | extra compute |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---|
+| trained once on 2023 (main result) | 0.3566 | 0.2388 | -0.030 | 2.762 | 0.2217 | 0.1500 | +0.002 | 10.69 | - |
+| residual target, trained once | 0.3571 | 0.2388 | -0.030 | 2.782 | 0.2226 | 0.1506 | +0.004 | 10.77 | - |
+| + online bias correction | 0.3535 | 0.2476 | +0.001 | 2.768 | 0.2214 | 0.1497 | -0.000 | 10.67 | < 0.2 s |
+| monthly retraining | 0.3525 | 0.2386 | -0.015 | 2.743 | 0.2209 | 0.1495 | +0.001 | 10.64 | 1.9 h / 2.8 h |
+| monthly retraining + bias correction | **0.3514** | 0.2439 | +0.001 | 2.746 | **0.2207** | **0.1492** | +0.000 | **10.60** | same |
+
+Bias correction lowers RMSE but raises yellow log MAE (0.2388 -> 0.2476).
 
 Differences vs "trained once", 95% daily-bootstrap intervals (`bootstrap_2024.csv`):
 
@@ -86,45 +95,48 @@ Chosen corrections (`chosen_methods.csv`, full grid in `method_grid_cv2023.csv`,
 `figures/cv2023_window_choice.png`): zone level, shrunk toward the borough, in
 every case; window one week (FHVHV static: two weeks), `k` = 168 pseudo-hours
 (Ridge FHVHV: 24). With `k = 168` and a one-week window, a zone's own mean and its
-borough's mean get equal weight. The method chosen on 2023 is also the best one
-on 2024 among the whole grid (checked after the fact, not used for the choice).
+borough's mean get equal weight. (Note: a check made after seeing 2024, and not
+used for any choice, found the same method also best on 2024 among the grid.)
 
 ![monthly bias](figures/monthly_bias_2024.png)
 ![borough bias](figures/borough_bias_2024.png)
 
 ## Findings
 
-1. **Where the yellow under-prediction comes from.** It is an outer-borough
-   effect. Trained once on 2023, XGBoost under-predicts yellow in Brooklyn
-   (-0.054), the Bronx (-0.040), Queens (-0.039) and EWR (-0.026), but not in
-   Manhattan (-0.001). These are the boroughs whose yellow demand grew most from
-   2023 to 2024 (PR 10 drift analysis: Brooklyn +114%, Bronx +92%, from a small
-   base). By zone volume (quintiles of 2024 mean pickups, `bias_by_zone_volume_2024.csv`),
+1. **Where the yellow under-prediction is.** Trained once on 2023, XGBoost
+   under-predicts yellow in Brooklyn (-0.054), the Bronx (-0.040), Queens (-0.039)
+   and EWR (-0.026), but not in Manhattan (-0.001). Measured as mean log1p pickups
+   per zone-hour, these outer boroughs had the largest 2023 -> 2024 increases:
+   Brooklyn +0.21, Queens +0.10, Bronx +0.09, Manhattan +0.07
+   (`results/evaluation/README.md`). In total pickups the picture differs for
+   Queens: Brooklyn +114% and the Bronx +92% (from a small base), but Queens only
+   +2.1%, below Manhattan (+7.3%) (`reports/feature_engineering/dq_drift_stats.json`),
+   because its total is dominated by the two airports. The link between growth and
+   bias is an observed co-occurrence; we did not test it as a cause. By zone volume (quintiles of 2024 mean pickups, `bias_by_zone_volume_2024.csv`),
    the bias sits in the middle three quintiles (-0.035 to -0.057); the busiest
    and the quietest zones are nearly unbiased. Ridge has no such
    bias in any quintile.
 2. **The residual target does not fix it.** The residual-target XGBoost has the
    same monthly and borough bias as the absolute one (yellow -0.030 vs -0.030;
    the two lines in the monthly figure almost coincide) and a slightly worse RMSE
-   on both services. So the bias is not the trees failing to extrapolate a
-   city-wide level shift: the moving baseline `same_hour_8wk_mean` is itself
-   *above* the outcome in 2024 on average (+0.047 yellow), and the trees learned
-   in 2023 to pull it down by about as much as an absolute model does. The shift
-   is zone-specific (outer-borough growth), which a single baseline does not
-   carry. This is why the residual model was "so-so".
-3. **Online bias correction removes the bias almost completely and cheaply.**
+   on both services. Its baseline `same_hour_8wk_mean` is on average *above* the
+   outcome in 2024 (mean bias +0.047 yellow), so a lagging baseline is not what
+   leaves the forecasts too low. Why the bias survives the change of target was
+   not tested.
+3. **Online bias correction removes the mean bias at almost no cost, but does not
+   improve log MAE or dispatch regret.**
    Yellow mean bias -0.030 -> +0.001, every month within ±0.012 and every
    borough within ±0.001; RMSE -0.0031 with a tight interval. It costs nothing
    (a running sum). It helps FHVHV only marginally, because FHVHV had no bias to
    remove. Caveat: it targets the *mean* error, which is what RMSE measures; the
-   log MAE of yellow XGBoost gets worse (0.239 -> 0.248), because many zone-hours
-   with zero pickups were already slightly over-predicted and the upward shift
-   moves them further. MAE in trips is unchanged within noise.
+   log MAE of yellow XGBoost gets worse (0.239 -> 0.248). Zone-hours with zero
+   pickups (about 54% of yellow 2024 rows) were already over-predicted on average
+   (+0.14) before the correction, which raises them further. MAE in trips is
+   unchanged within noise.
 4. **Monthly retraining gives the largest single gain, but halves the bias
    rather than removing it.** Yellow RMSE -0.0041, bias -0.030 -> -0.015, and it
-   also improves MAE on both services (the only method that does). The trees
-   see recent outer-borough levels, but each month is still predicted from a
-   training set that is mostly 2023. Cost: 11 extra full fits, 1.9 h (yellow) and
+   also improves MAE on both services (the only method that does). Each month's
+   training set is still mostly 2023 data. Cost: 11 extra full fits, 1.9 h (yellow) and
    2.8 h (FHVHV) on a 4-vCPU cloud machine, growing each month as the training
    window expands.
 5. **The two combine.** Retraining + correction is best on both services
@@ -132,7 +144,7 @@ on 2024 among the whole grid (checked after the fact, not used for the choice).
    retraining leaves.
 6. **Size of the effect.** The gains are small next to the model gaps
    (XGBoost vs Ridge ≈ 0.015-0.022), but they are well outside the bootstrap noise
-   and they remove a systematic, explainable error rather than chance variation.
+   (the intervals exclude 0).
 
 ## Dispatch (LP of PR 17, same 208 hours, scenarios and supply rule)
 
@@ -165,19 +177,17 @@ Mean regret per hour, base scenario ($, `dispatch_regret.csv`):
 
 ## Caveats
 
-* Hyperparameters were tuned with the residual target and reused for the
-  absolute target (only the number of rounds was re-chosen). We keep the
-  finalized parameters as they are; per the team's check the effect is of order
-  0.001 RMSE, smaller than the gains above but of the same order as the FHVHV
-  gains.
+* Hyperparameters were tuned with the residual target; the absolute-target tuning
+  check (`results/trees/abs_tuning_check/`) kept the XGBoost parameters unchanged
+  (only the FHVHV random forest changed, #22, which this study does not use).
 * CV folds for the window choice use the fixed number of rounds of `stage_final`
   instead of per-fold early stopping (fold scores within 0.0006 of main's CV, mostly slightly better).
 * The rolling retraining uses the same fixed number of rounds every month; with
   more data the optimal number would grow slightly.
-* The static 2024 predictions are the team's files (`results/trees/predictions/`,
+* The static 2024 predictions are the main final-model files (`results/trees/predictions/`,
   checked against `results/trees/{service}_test2024.csv`). The residual-target
   2024 predictions are refitted here with `stage_final`'s rule (yellow 2,178,
-  FHVHV 3,104 rounds) because the team's file does not include them.
+  FHVHV 3,104 rounds) because the main file does not include them.
 
 ## Files
 

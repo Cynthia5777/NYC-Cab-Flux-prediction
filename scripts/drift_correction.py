@@ -1,8 +1,9 @@
-"""Correcting the 2024 under-prediction caused by 2023 -> 2024 drift (yellow and FHVHV).
+"""Correcting the 2024 under-prediction seen after the 2023 -> 2024 drift (yellow and FHVHV).
 
 The final models are trained once on 2023 and scored on all of 2024. Yellow
-demand is ~11% higher in 2024, and the absolute-target XGBoost under-predicts
-yellow by 0.03-0.05 log points in most months (results/trees/README.md). Two
+pickups are 7.7% higher in 2024 (mean log1p per zone-hour +0.107), and the
+absolute-target XGBoost under-predicts yellow by 0.030 log points on average
+(results/trees/README.md). Two
 deployment-style corrections are compared, for XGBoost (xgb_abs) and Ridge:
 
 1. Online bias correction: subtract from each forecast the trailing mean of
@@ -128,7 +129,7 @@ def static_cv_fold(warmup_hours: int = 168) -> list[cv.Fold]:
 # cv: the 5 CV folds = monthly retraining over Jul-Nov 2023 (choice for the rolling stream)
 # cvstatic: one model, Jul-Nov 2023 (choice for the static stream)
 # rolling: monthly retraining over Feb-Dec 2024
-# test: the static final model (2023 -> 2024), only needed if the team's file is missing
+# test: the static final model (2023 -> 2024), only needed if the main file is missing
 STREAMS = {"cv": cv.make_folds, "cvstatic": static_cv_fold, "rolling": rolling_folds,
            "test": lambda: [cv.final_test_fold()]}
 
@@ -343,7 +344,7 @@ def bias_table(p: pd.DataFrame, yhat: np.ndarray, zones: pd.DataFrame, key: str)
 
 def residual_target_row(service, zones, busy, summary, boots, monthly, borough, volume) -> None:
     """Comparison row: the residual-target XGBoost (y - same_hour_8wk_mean), trained
-    once on 2023, the team's earlier answer to the level shift. Also the
+    once on 2023 (tested during model selection, not used in the final models). Also the
     same_hour_8wk_mean baseline on its own, which the residual model moves with."""
     path = PRED / f"{service}_xgb_res_test_test.parquet"
     if not path.exists():
