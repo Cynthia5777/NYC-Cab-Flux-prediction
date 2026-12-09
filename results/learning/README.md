@@ -13,6 +13,7 @@ All runs start from main `790b4f4`, with feature set v1 (39 columns) and the fro
 - **Models:**
   - HistoricalMean, Ridge and Lasso (1-SE) use the alphas from `results/linear/meta.json`.
   - RF is fixed at 150 trees, with FHVHV `min_samples_leaf=8` as in main.
+  - FHVHV RF here uses the earlier setting `max_features=1.0`. After these runs, the final FHVHV RF was changed to `max_features=0.33` (absolute-target tuning check, `results/trees/abs_tuning_check/`); this curve was not rerun. All other models use the final settings.
   - XGBoost uses the absolute target with `n_estimators=6000` and **early-stops again at every sample size**, on the last two weeks of its training window. It never reached the 6,000 cap.
 - **Measurement:** Each fit runs in a fresh process with 3 threads. Peak memory is the process's total resident memory (RSS), sampled every 20 ms. It includes the loaded feature table, not only the model.
 - **Machine:** Apple M3 Pro (Mac15,6), 11 cores, 18 GB RAM, Python 3.12, scikit-learn 1.9.1, XGBoost 3.4.1. Up to two fits shared the machine at the same time, so times are indicative rather than exact benchmarks.
@@ -57,10 +58,10 @@ Peak memory ranges from 1 to 5 GB. It mostly reflects the loaded feature table. 
 
 ## What the results show
 
-1. **Linear models have plenty of data.** Ridge and Lasso with 39 features change by less than 0.003 between 2% (about 35,000 rows) and 100%. Their error comes from model bias, not too little data.
+1. **Linear models stop improving early.** Ridge and Lasso with 39 features change by less than 0.003 between 2% (about 35,000 rows) and 100%.
 2. **Trees still benefit from more data, with diminishing returns.** Each doubling of the data improves XGBoost by about 0.002–0.006 log RMSE.
 3. **XGBoost beats RF at every size**, and the cost of RF on FHVHV grows fastest: 21 minutes at full size.
-4. **HistoricalMean needs the most data.** At small fractions, many zone × weekday × hour cells have very few observations.
+4. **HistoricalMean needs the most data.** It is the worst model at 2% and improves the most from 2% to 100% (Yellow 0.541 → 0.340, FHVHV 0.530 → 0.300).
 5. **The accuracy-cost trade-off is steep.** XGBoost trained on 10% of the data already beats Ridge trained on all of it, and costs about 15–18 seconds to fit. Going from 10% to 100% gains another 0.006–0.009 log RMSE for 30–40 times the fit time.
 
 These numbers come from a single validation month (November 2023) and a single seed. Very small differences, below about 0.002, should not be over-interpreted.

@@ -1,7 +1,7 @@
 # Interpreting the final Random Forest and XGBoost settings
 
-This section describes the frozen feature-set-v1 experiments on main at
-`790b4f4`. It does not introduce a new parameter search. Both final tree
+This section describes the frozen feature-set-v1 experiments on main as of
+PR 22 (`790b4f4` plus the FHVHV RF `max_features` change). It does not introduce a new parameter search. Both final tree
 models predict **absolute log1p pickup demand** (`residual=False`), following
 the target comparison on 2023 cross-validation. The settings below come from
 the committed parameter JSONs and the final-training implementation, rather
@@ -99,18 +99,22 @@ defines these controls.
 | Frozen Random Forest setting | Yellow | FHVHV |
 |---|---:|---:|
 | Trees | 150 | 150 |
-| max_features | 0.5 | 1.0 |
+| max_features | 0.5 | 0.33 (was 1.0) |
 | min_samples_leaf in formal CV/test | 10 | 8 |
 | max_samples | 0.5 | 0.8 |
 
 The team's [RF tuning figure](../results/trees/figures/rf_tuning.png) shows
-that FHVHV benefited more from a larger candidate-feature set and bootstrap
-draw than Yellow. Its originally selected leaf size was 3, but the formal
+that, with the residual target, FHVHV favoured a larger candidate-feature set and bootstrap
+draw than Yellow. The absolute-target check
+([results/trees/abs_tuning_check](../results/trees/abs_tuning_check/README.md)) reversed the
+`max_features` choice for FHVHV: 0.33 beats 1.0 by 0.0035 CV RMSE on full data (5/5 folds),
+so the final FHVHV RF uses 0.33. Its originally selected leaf size was 3, but the formal
 CV/test implementation used 8 to satisfy the memory budget. The learning
 curve keeps 8 at every sample fraction, so changing data volume does not
 silently change model regularization. Yellow retains leaf size 10. The
 plateau comparison selected 150 trees as a cheaper setting within 0.0005
-log RMSE of the 500-tree reference. Therefore 150 is a cost–accuracy choice,
+log RMSE of the 500-tree reference (measured with the residual target and, for
+FHVHV, `max_features` 1.0; not re-measured at 0.33). Therefore 150 is a cost–accuracy choice,
 not evidence that larger forests necessarily overfit. The native categorical
 XGBoost treatment and RF's integer-coded categories also remain as implemented
 in main; these supplementary experiments do not change their encodings.
