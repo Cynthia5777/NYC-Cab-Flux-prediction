@@ -21,7 +21,7 @@ are in the CSVs.
      cheapest value within 0.0005 RMSE of the best is used.
 2. **Full-data 5-fold CV** of the tuned models, residual target
    (`y - same_hour_8wk_mean`) and absolute target. XGBoost cap 6000 rounds, every
-   fold converged (`cap2000/` keeps the fold scores of the first run, both targets, which
+   fold converged (`archive/cap2000/` keeps the fold scores of the first run, both targets, which
    hit a 2000 cap; its residual-target breakdowns, importance and holdout curve were removed).
    FHVHV RF is memory-capped at `min_samples_leaf=8` in CV and test alike
    (`--rf-mem-gb 6`, the script default; the tuned value is 3).
@@ -34,6 +34,19 @@ are in the CSVs.
    vs Ridge `*_error_slices_test2024.csv` / `figures/*_error_slices_test2024.png`.
 
 Tuned settings: `*_xgb_params.json`, `*_rf_params.json`.
+
+## Folder layout
+
+| Path | Content |
+|---|---|
+| `*_abs_cv_folds.csv`, `*_test2024*.csv`, `*_importance.csv`, `*_ablation.csv`, `*_error_slices_test2024.csv` | final (absolute-target) models |
+| `*_sweep.csv`, `*_search.csv`, `*_rf_plateau.csv`, `*_params.json` | tuning |
+| `*_cv_summary.csv` | full-data CV, one row per model (`xgb_abs` / `rf_abs` = final models; `xgb` / `rf` = residual target) |
+| `abs_tuning_check/` | absolute-target check of the tuned settings |
+| `archive/residual_target/` | residual-target CV folds and holdout curve (target comparison only) |
+| `archive/cap2000/` | first full CV run, which hit the 2000-round cap (superseded) |
+| `logs/` | run logs: tuning, CV, importance, ablation, final 2024 test |
+| `figures/` | figures of the final models and of the tuning |
 
 | | yellow | FHVHV |
 |---|---|---|
@@ -50,8 +63,8 @@ are not part of the results:
   They were computed from the residual-target out-of-fold predictions; the absolute-target
   CV runs saved only fold-level scores (`*_abs_cv_folds.csv`). Error breakdowns of the
   final models are reported on the 2024 test (`results/evaluation/`, added in a separate PR).
-* Kept as the documented target comparison: `*_{xgb,rf}_cv_folds.csv` and the `xgb` / `rf`
-  rows of `*_cv_summary.csv` (residual target) next to the `*_abs` files and rows.
+* Kept as the documented target comparison: `archive/residual_target/*_{xgb,rf}_cv_folds.csv`
+  and the `xgb` / `rf` rows of `*_cv_summary.csv` (residual target) next to the `*_abs` files and rows.
 * Hyperparameters: the one-factor sweeps, the random search and the RF tuning
   (`*_sweep.csv`, `*_search.csv`, `*_rf_sweep.csv`, `figures/xgb_sweeps.png`,
   `figures/rf_tuning.png`) ran with the residual target. The absolute-target models reuse
@@ -65,11 +78,11 @@ are not part of the results:
   `max_features` 1.0 -> 0.33: 0.2387 -> 0.2353, 5/5 folds (changed)**.
   FHVHV RF CV, 2024 test, monthly bias, error slices and importance
   were rerun with 0.33 (2026-12-08); the residual-target RF rows are unchanged.
-* Rerun with the absolute target on 2026-12-08 (`run_mac_importance_abs.log`,
-  `run_mac_ablation_abs.log`): `*_importance.csv` / `figures/*_importance.png` (fold 5) and
+* Rerun with the absolute target on 2026-12-08 (`logs/importance.log`,
+  `logs/ablation.log`): `*_importance.csv` / `figures/*_importance.png` (fold 5) and
   `*_ablation.csv` / `figures/*_ablation.png`. The FHVHV RF importance was rerun after the
   `max_features` change with the CV / test settings (`min_samples_leaf` 8).
-  `*_xgb_fold5_holdout_curve.csv`, `figures/xgb_holdout_curve.png` and the `xgb_cv` entry of
+  `archive/residual_target/*_xgb_fold5_holdout_curve.csv` and `xgb_holdout_curve.png`, and the `xgb_cv` entry of
   `*_xgb_params.json` (per-fold early-stopping rounds) are still from the residual run; the
   absolute-target rounds are `best_n_mean` in the `xgb_abs` row of `*_xgb_cv_summary.csv`.
 

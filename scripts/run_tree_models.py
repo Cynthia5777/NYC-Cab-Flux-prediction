@@ -400,7 +400,10 @@ def stage_cv(service: str, args) -> None:
         model = xgb if kind == "xgb" else rf
         log(f"[{service}] full CV {name} ...")
         res = run_cv(model, df, cols, keep=(kind == "xgb"), score_train=(kind == "xgb"), name=name)
-        res.folds.assign(model=name).to_csv(OUT / f"{service}_{name}_cv_folds.csv", index=False)
+        # Residual-target runs are kept only as the target comparison (archive/residual_target/).
+        fold_dir = OUT / "archive" / "residual_target" if residual else OUT
+        fold_dir.mkdir(parents=True, exist_ok=True)
+        res.folds.assign(model=name).to_csv(fold_dir / f"{service}_{name}_cv_folds.csv", index=False)
         rec = cv_record(res, model=name, train_rmse=res.folds["train_rmse"].mean())
         append_csv(summ_path, rec)
         log(f"[{service}] {name}: {METRIC}={rec[METRIC]:.4f} all={rec['rmse_all']:.4f} "
@@ -410,8 +413,9 @@ def stage_cv(service: str, args) -> None:
             for k, t in cv.breakdown(res).items():
                 t.to_csv(OUT / f"{service}_{name}_breakdown_{k}.csv")
         # Convergence record of the absolute-target model. Note: the committed
-        # *_xgb_params.json "xgb_cv" entry and *_xgb_fold5_holdout_curve.csv were written
-        # by an earlier version of this stage from the residual-target run (results/trees/README.md).
+        # *_xgb_params.json "xgb_cv" entry and archive/residual_target/*_xgb_fold5_holdout_curve.csv
+        # were written by an earlier version of this stage from the residual-target run
+        # (results/trees/README.md).
         if kind == "xgb" and not residual:
             meta = {"best_n": [m.best_n_ for m in res.fitted], "hit_cap": [bool(m.hit_cap_) for m in res.fitted],
                     "holdout_rmse": [m.holdout_rmse_ for m in res.fitted]}

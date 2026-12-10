@@ -46,6 +46,11 @@ def log(msg: str) -> None:
     print(f"{time.strftime('%H:%M:%S')} {msg}", flush=True)
 
 
+def safe(label: str) -> str:
+    """Label as used in file names (no '=')."""
+    return label.replace("=", "_")
+
+
 def config(service: str, label: str) -> dict:
     d = pd.read_csv(CHECK / f"{service}_xgb.csv")
     row = d.loc[d["label"] == label].iloc[0]
@@ -68,7 +73,7 @@ def rf_config(service: str, label: str) -> dict:
 
 
 def run_rf_fold(service: str, label: str, k: int, n_jobs: int) -> None:
-    path = FULL / f"{service}_rf_{label}_folds.csv"
+    path = FULL / f"{service}_rf_{safe(label)}_folds.csv"
     if path.exists() and f"fold{k}" in set(pd.read_csv(path)["fold"]):
         log(f"fold{k} already done")
         return
@@ -83,7 +88,7 @@ def run_rf_fold(service: str, label: str, k: int, n_jobs: int) -> None:
 
 
 def run_fold(service: str, label: str, k: int, n_jobs: int) -> None:
-    path = FULL / f"{service}_xgb_{label}_folds.csv"
+    path = FULL / f"{service}_xgb_{safe(label)}_folds.csv"
     if path.exists() and f"fold{k}" in set(pd.read_csv(path)["fold"]):
         log(f"fold{k} already done")
         return
@@ -101,7 +106,7 @@ def run_fold(service: str, label: str, k: int, n_jobs: int) -> None:
 
 
 def summary(service: str, label: str, model: str = "xgb") -> None:
-    new = pd.read_csv(FULL / f"{service}_{model}_{label}_folds.csv").sort_values("fold")
+    new = pd.read_csv(FULL / f"{service}_{model}_{safe(label)}_folds.csv").sort_values("fold")
     if "best_n" not in new:
         new["best_n"] = None
     base = pd.read_csv(OUT / f"{service}_{model}_abs_cv_folds.csv").sort_values("fold")
