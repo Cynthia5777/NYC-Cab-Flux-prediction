@@ -30,7 +30,7 @@ Brief item & Features & Definition \\
 Zone and borough & \texttt{zone\_id}, \texttt{borough} & Categorical. \\
 Hour, day of week, month, holidays & \texttt{hour}, \texttt{dow}, \texttt{month}, \texttt{is\_weekend}, sin/cos of hour and day;
 \texttt{holiday\_federal}, \texttt{holiday\_partial\_closure}, \texttt{holiday\_eve\_period} &
-Three holiday tiers, because their effects differ: yellow 7--9~am demand falls to 43\% / 89\% / 59\% of a normal weekday. \\
+Three holiday types (Section~\ref{sec:holidays}). \\
 Pickups 1, 2, 3, 24, 168 h before & \texttt{lag\_1}, \texttt{lag\_2}, \texttt{lag\_3}, \texttt{lag\_24}, \texttt{lag\_168} & $\log(1+x)$ of counts. \\
 Rolling averages and trends & \texttt{roll\_mean\_3}, \texttt{roll\_mean\_24}, \texttt{trend\_3\_24}, \texttt{anom\_3h}, \texttt{same\_hour\_8wk\_mean} &
 3 h and 24 h means; trend = their difference; \texttt{anom\_3h} = last 3 h minus the median of the same 3 h over the previous 4 weeks;
@@ -99,3 +99,45 @@ Same-hour mean over 8 weeks & \textbf{0.3124} \\
 \bottomrule
 \end{tabular}
 \end{table}
+
+\subsection{Holiday calendar}
+\label{sec:holidays}
+
+The brief asks for holidays but does not define them. A generic public-holiday list does not fit taxi demand: it
+includes days that do not change it (for example Lincoln's Birthday, a New York State holiday) and misses NYC days
+that do (public-school closures, the days between Christmas and New Year). We therefore built our own calendar for
+2023--2024 from the federal and NYC public-school calendars, and grouped the days into three types by what closes
+(Table~\ref{tab:holidays}). One flag per type, rather than a single holiday flag, lets each type have its own
+effect, and the effects differ widely (Figure~\ref{fig:holidays}).
+
+\begin{table}[H]
+\centering
+\caption{Holiday types used as features (days in 2023--2024). Effect: yellow / FHVHV pickups at 7--9~am as a
+share of a normal weekday.}
+\label{tab:holidays}
+\small
+\begin{tabular}{L{4.1cm}L{5.8cm}rr}
+\toprule
+Feature & Days & Number & Effect \\
+\midrule
+\texttt{holiday\_federal} & Federal holidays with broad closures (offices and schools): New Year, MLK, Presidents,
+Memorial, Juneteenth, Independence, Labor, Thanksgiving, Christmas & 18 & 43\% / 51\% \\
+\texttt{holiday\_partial\_closure} & Weekdays on which government offices or public schools close but most businesses
+stay open: Columbus Day, Veterans Day, Election Day, and school closures for religious or cultural holidays (Lunar New
+Year, Good Friday, Eid, Rosh Hashanah, Yom Kippur, Diwali) & 16 & 89\% / 87\% \\
+\texttt{holiday\_eve\_period} & Thanksgiving eve, Black Friday, Christmas Eve, 26--30 December, New Year's Eve & 18 & 59\% / 74\% \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig04_holidays.png}
+\caption{Hourly demand on weekdays of the three holiday types (2023) compared with a normal weekday.}
+\label{fig:holidays}
+\end{figure}
+
+School closures that fall on a weekend are not flagged: schools are closed anyway and daily demand on those days is
+within about 5\% of normal. Special events (UN General Assembly week, gridlock-alert days, the Marathon and similar)
+were also collected, but they are not in the brief's list and their daily demand ratio is close to 1 (0.96--1.06),
+so they are not in the main model.

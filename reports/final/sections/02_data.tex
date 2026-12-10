@@ -6,9 +6,8 @@
 Trip records are the NYC TLC monthly files for January 2023 to December 2024~\cite{tlc} (about 13~GB of
 Parquet). Yellow and FHVHV are the two modelled services. Plain FHV is not used, because about 80\% of its trips
 have no pickup zone; green taxis are too small to model on their own. Hourly weather is taken from the
-Open-Meteo historical archive~\cite{openmeteo}, one point per borough. Holidays come from a public holiday
-calendar plus a hand-curated list of NYC school and partial closures. The taxi-zone shapefile gives each zone's
-borough, centroid and neighbours.
+Open-Meteo historical archive~\cite{openmeteo}, one point per borough. The holiday calendar is our own
+(Section~\ref{sec:holidays}). The taxi-zone shapefile gives each zone's borough, centroid and neighbours.
 
 Trips are aggregated into dense zone $\times$ hour panels (263 zones $\times$ 17{,}544 hours). Table~\ref{tab:volume}
 gives the cleaned totals.
