@@ -1,0 +1,15 @@
+\section{Vehicle repositioning}
+\label{sec:op}
+
+We solve the brief's linear program
+\begin{align*}
+\min_{x, u}\ & \sum_{i,z} c_{iz} x_{iz} + \rho \sum_z u_z \\
+\text{s.t. }\ & \sum_z x_{iz} \le s_i \quad \forall i, \qquad
+\sum_i x_{iz} + u_z \ge d_z \quad \forall z, \qquad x_{iz},\, u_z \ge 0,
+\end{align*}
+where $d_z$ is the forecast demand, $s_i$ the available supply in zone $i$, $x_{iz}$ the number of vehicles moved
+from $i$ to $z$ and $u_z$ the unmet forecast demand.
+
+\tbw{choice of $c_{iz}$ and $\rho$; supply rule; demand $d_z$ from the forecasts (empty zones removed, $d_z < 0.5$
+set to 0 as the main setting, threshold as a sensitivity parameter); scenarios; regret against an oracle that
+plans with the actual demand; does better predictive accuracy give better decisions?}

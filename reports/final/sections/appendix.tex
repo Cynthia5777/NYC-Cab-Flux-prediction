@@ -1,0 +1,28 @@
+\section{Reproducibility}
+\label{app:repro}
+
+All code and results are in the project repository. The package \texttt{nyc\_flux} holds the shared feature table
+and cross-validation; the scripts in \texttt{scripts/} build the data and run each model.
+
+\begin{table}[H]
+\centering
+\caption{Where each result comes from.}
+\small
+\begin{tabular}{L{3.4cm}L{5.6cm}L{4.6cm}}
+\toprule
+Result & Script & Output \\
+\midrule
+Data panels & \texttt{scripts/download\_tlc.py}, \texttt{aggregate\_hourly.py}, \texttt{tlc\_clean.py} & \texttt{data/processed/} \\
+Features, CV folds & \texttt{nyc\_flux/features.py}, \texttt{nyc\_flux/cv.py} & -- \\
+Baselines, Ridge, Lasso & \texttt{scripts/run\_linear\_models.py} & \texttt{results/linear/} \\
+Random forest, XGBoost & \texttt{scripts/run\_tree\_models.py} & \texttt{results/trees/} \\
+Evaluation tables & \texttt{scripts/evaluate\_models.py} & \texttt{results/evaluation/} \\
+Learning curves & \texttt{scripts/run\_learning\_curves.py} & \texttt{results/learning/} \\
+Report tables and figures & \texttt{reports/final/build\_assets.py} & \texttt{reports/final/tables/}, \texttt{figs/} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Additional results}
+\tbw{all-263-zone and busy-zone tables; FHVHV versions of the coefficient-path, importance and ablation figures;
+interpretable linear model; drift correction (extension); weather ablation.}

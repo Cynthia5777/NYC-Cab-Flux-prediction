@@ -1,0 +1,101 @@
+\section{Features}
+\label{sec:features}
+
+\subsection{Row convention and leakage rules}
+
+One row is a pair (zone $z$, target hour $t$). The forecast is made at time $t$, so every trip-based feature uses
+only hours strictly before $t$:
+\begin{itemize}
+\item drop-offs and congestion use trips that have already \emph{ended} in $[t-1\text{h}, t)$ (aggregated by drop-off
+time), while the target is aggregated by pickup time;
+\item weather is the observed value of hour $t-1$, not a forecast;
+\item scalers, imputers and one-hot levels are fitted inside each training fold only.
+\end{itemize}
+All count features are on the $\log(1+x)$ scale, like the target.
+
+\subsection{Feature set}
+
+Table~\ref{tab:features} maps each item of the brief to the features used. The same 39 columns (``feature set
+v1'') are given to every model; only the encoding differs (Section~\ref{sec:models}).
+
+\begin{table}[H]
+\centering
+\caption{Features by brief item (feature set v1, 39 columns).}
+\label{tab:features}
+\small
+\begin{tabular}{L{3.3cm}L{5.2cm}L{5.2cm}}
+\toprule
+Brief item & Features & Definition \\
+\midrule
+Zone and borough & \texttt{zone\_id}, \texttt{borough} & Categorical. \\
+Hour, day of week, month, holidays & \texttt{hour}, \texttt{dow}, \texttt{month}, \texttt{is\_weekend}, sin/cos of hour and day;
+\texttt{holiday\_federal}, \texttt{holiday\_partial\_closure}, \texttt{holiday\_eve\_period} &
+Three holiday tiers, because their effects differ: yellow 7--9~am demand falls to 43\% / 89\% / 59\% of a normal weekday. \\
+Pickups 1, 2, 3, 24, 168 h before & \texttt{lag\_1}, \texttt{lag\_2}, \texttt{lag\_3}, \texttt{lag\_24}, \texttt{lag\_168} & $\log(1+x)$ of counts. \\
+Rolling averages and trends & \texttt{roll\_mean\_3}, \texttt{roll\_mean\_24}, \texttt{trend\_3\_24}, \texttt{anom\_3h}, \texttt{same\_hour\_8wk\_mean} &
+3 h and 24 h means; trend = their difference; \texttt{anom\_3h} = last 3 h minus the median of the same 3 h over the previous 4 weeks;
+mean of the same hour of week over the previous 8 weeks. \\
+Nearby-zone demand & \texttt{nbr\_lag\_1}, \texttt{nbr\_wlag\_1}, \texttt{nbr\_roll\_mean\_3}, \texttt{nbr\_anom\_3h} &
+Neighbours = touching zones plus the 5 nearest centroids (6.2 per zone on average); plain and inverse-distance weighted means. \\
+Weather & \texttt{temp\_c}, \texttt{precip\_mm}, \texttt{precip\_3h\_mm}, \texttt{snowfall\_cm}, \texttt{is\_snow}, \texttt{wind\_kmh},
+\texttt{humidity}, \texttt{weather\_type} & Per borough, hour $t-1$. \\
+Recent drop-offs & \texttt{drop\_lag\_1}, \texttt{drop\_sum\_3} & By drop-off time. \\
+Congestion & \texttt{zone\_rel\_speed} & $\log$(usual speed / last-hour speed) of trips that ended in the zone in $[t-1\text{h}, t)$;
+yellow and FHVHV trips pooled; sparse zones shrunk toward the borough speed with 20 pseudo-trips; usual = median of the same hour of
+week over 6 weeks. \\
+Data quality & \texttt{imputed} & The row reads a filled gap or DST hour. \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The other service's demand (cross-service features) is built but not in the main model; it is the subject of
+Section~\ref{sec:cross}.
+
+\subsection{Choice of the ``rolling'' and ``recent'' windows}
+
+The brief asks to justify the window lengths. We used the autocorrelation function (ACF) of $\log(1+\text{pickups})$
+and a direct CV comparison.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig03_acf.png}
+\caption{ACF of $\log(1+\text{pickups})$ in busy zones (left) and after removing each zone's hour-of-week mean (right).}
+\label{fig:acf}
+\end{figure}
+
+\begin{itemize}
+\item The raw ACF (Figure~\ref{fig:acf}, left; 76 busy yellow zones) is 0.76 at 1~h, 0.41 at 3~h, $-0.38$ at 12~h,
+0.73 at 24~h and 0.78 at 168~h. The daily and weekly cycles dominate, so \texttt{lag\_24}, \texttt{lag\_168} and a
+same-hour-of-week level are needed.
+\item The ACF at the same hour of week, $k$ weeks back, decays slowly (0.78 at 1 week, 0.72 at 4, 0.65 at 8), so
+averaging several weeks gives a stable level without losing much relevance.
+\item After the hour-of-week profile is removed (right), the anomaly has autocorrelation 0.33 at 1~h and 0.21 at
+3~h, then stays flat at about 0.11. Short-term information therefore lasts about three hours, which gives the
+3-hour short window and \texttt{anom\_3h}.
+\item \texttt{roll\_mean\_24} covers one full daily cycle, so it removes the intra-day pattern and measures
+today's level.
+\end{itemize}
+
+Table~\ref{tab:windows} confirms the choice in CV. The rule applied to every candidate feature was: keep it only
+if it is interpretable and helps in most folds. Rejected under this rule: 6~h and 12~h windows, 2- and 4-week
+same-hour means, momentum $\texttt{lag\_1} - \texttt{lag\_3}$ (better in only 3 of 5 folds), and three earlier
+trip-duration features (no CV gain; replaced by the single \texttt{zone\_rel\_speed}).
+
+% Source: window experiment of the feature-windows change (yellow, gradient boosting
+% (HistGradientBoosting, early-stopped), 5 CV folds, pilot feature set before nbr_anom_3h).
+\begin{table}[H]
+\centering
+\caption{Window comparison, yellow, gradient boosting, 5 CV folds (RMSE, empty zones excluded).}
+\label{tab:windows}
+\begin{tabular}{lr}
+\toprule
+Variant & RMSE \\
+\midrule
+Base: rolling 3 h and 24 h, trend 3/24, same-hour mean over 4 weeks & 0.3129 \\
+Short window 6 h & 0.3132 \\
+Long window 12 h & 0.3136 \\
+Same-hour mean over 2 weeks & 0.3136 \\
+Same-hour mean over 8 weeks & \textbf{0.3124} \\
+\bottomrule
+\end{tabular}
+\end{table}

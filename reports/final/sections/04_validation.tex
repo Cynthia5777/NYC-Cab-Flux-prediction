@@ -1,0 +1,46 @@
+\section{Validation design and metrics}
+\label{sec:validation}
+
+\subsection{Time-ordered cross-validation}
+
+Random $K$-fold CV would let future demand patterns into training. We use the brief's expanding-window scheme
+(Table~\ref{tab:folds}): each fold trains on all 2023 data before the validation month and validates on that month.
+After every modelling choice was fixed, the final models were trained once on all of 2023 and scored once on all
+of 2024.
+
+\begin{table}[H]
+\centering
+\caption{Cross-validation folds and number of rows (zone-hours with an observed target).}
+\label{tab:folds}
+\input{tables/tab_folds}
+\end{table}
+
+\begin{itemize}
+\item The first week of 2023 is used only as warm-up, so that \texttt{lag\_168} exists.
+\item No gap between training and validation. The target is one hour ahead and every feature uses hours before
+$t$, so no label overlaps the validation month. A one-week gap changed RMSE by less than 0.001; without a gap, the
+final model also sees the 2023 holiday-eve days (26--31 December).
+\item Fold 3 (September) has fewer yellow rows because the hours of the yellow recording gap are not scored.
+\item Hyperparameters and the tree target were chosen on 2023 CV only. No model or feature was changed because of
+a 2024 result.
+\item Tuning used a fixed 20\% subsample of the training rows (stratified by zone $\times$ month); validation
+months were always scored in full, and all final CV and test runs use all rows.
+\end{itemize}
+
+\subsection{Metrics}
+
+All errors are on the $\log(1+\text{pickups})$ scale unless stated otherwise. With $e_i = \hat y_i - y_i$:
+\begin{align*}
+\text{MAE} &= \frac{1}{n}\sum_i |e_i|, \qquad
+\text{RMSE} = \sqrt{\frac{1}{n}\sum_i e_i^2}, \qquad
+\text{MASE} = \frac{\text{MAE}}{\frac{1}{m}\sum_{j \in \text{train}} |y_j - y_{j-168}|}.
+\end{align*}
+MASE~\cite{hyndman2006} scales the MAE by the in-sample MAE of the seasonal naive forecast (same hour last week)
+on the training window. We also report the relative MAE, the MAE divided by the seasonal naive MAE on the
+\emph{same} evaluation rows; it differs from MASE when the evaluation period is harder than the training period.
+``MAE trips'' is the MAE after transforming back to pickups.
+
+Main scope: the six empty zones are excluded. Results on all 263 zones and on busy zones (yellow at least one
+pickup per hour on average) are in the repository and rank the models the same way.
+Breakdowns are by borough, hour of day, demand level (actual pickups), and unusual periods: city-wide busy hours
+(top 5\% of hours by total demand), zone surges (a zone-hour above that zone's own 95th percentile) and holidays.

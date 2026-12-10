@@ -1,0 +1,65 @@
+\section{Data and cleaning}
+\label{sec:data}
+
+\subsection{Sources}
+
+Trip records are the NYC TLC monthly files for January 2023 to December 2024~\cite{tlc} (about 13~GB of
+Parquet). Yellow and FHVHV are the two modelled services. Plain FHV is not used, because about 80\% of its trips
+have no pickup zone; green taxis are too small to model on their own. Hourly weather is taken from the
+Open-Meteo historical archive~\cite{openmeteo}, one point per borough. Holidays come from a public holiday
+calendar plus a hand-curated list of NYC school and partial closures. The taxi-zone shapefile gives each zone's
+borough, centroid and neighbours.
+
+Trips are aggregated into dense zone $\times$ hour panels (263 zones $\times$ 17{,}544 hours). Table~\ref{tab:volume}
+gives the cleaned totals.
+
+\begin{table}[H]
+\centering
+\caption{Pickups after cleaning.}
+\label{tab:volume}
+\input{tables/tab_volume}
+\end{table}
+
+\subsection{Cleaning}
+
+\begin{table}[H]
+\centering
+\caption{Data-quality issues and how they are handled.}
+\label{tab:cleaning}
+\small
+\begin{tabular}{L{4.6cm}L{3.2cm}L{5.6cm}}
+\toprule
+Issue & Size & Decision \\
+\midrule
+Yellow fare reversals: a negative-fare record that matches a positive-fare trip (same vendor, times, zones) &
+about 1.2\% of rows; pickups $-1.09\%$ & Not counted: it voids a trip, it is not a second trip. Unmatched negative fares and zero-distance trips are kept. \\
+FHVHV exact duplicate rows & 4{,}041 rows & Kept once. \\
+Yellow recording gap, 2023-09-21 13:00 to 09-25 00:00 & 83 hours, about 95\% of trips missing; FHVHV normal &
+Never used as a target; features that read a gap hour use the same hour one week earlier and set the flag \texttt{imputed}. \\
+Daylight saving time & 2 hours per year & Spring-forward hour treated as a gap; fall-back hour (two clock hours) halved for features and not used as a target. \\
+Six empty zones (2, 103, 104, 105, 110, 199) & essentially no pickups & Kept in training; excluded from the main score (also reported on all 263 zones). \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{What the target looks like}
+
+Yellow demand is zero-inflated: 61\% of 2023 zone-hours have no pickup (FHVHV 2\%). The log transform reduces
+the skewness of the counts from 4.5 to 1.7 (Figure~\ref{fig:target}). Yellow demand is also concentrated (Gini
+0.86; the top 20 zones carry 64\% of pickups), FHVHV much less (Gini 0.46). This is why we report three scoring
+scopes: all zones, excluding empty zones (main), and busy zones. Both services follow strong daily and weekly
+cycles (Figure~\ref{fig:hourdow}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig01_target_distribution.png}
+\caption{Distribution of pickups per zone-hour, raw and on the $\log(1+x)$ scale (2023).}
+\label{fig:target}
+\end{figure}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.95\textwidth]{fig02_hour_dow.png}
+\caption{Mean pickups by hour of day and day of week.}
+\label{fig:hourdow}
+\end{figure}

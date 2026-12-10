@@ -1,0 +1,157 @@
+\section{Models}
+\label{sec:models}
+
+The five models of the brief are fitted in order of increasing complexity. All use the same information (feature
+set v1). The encoding is model-specific: the linear models one-hot encode \texttt{zone\_id}, \texttt{hour},
+\texttt{dow} and \texttt{weather\_type} and drop exactly redundant columns (sin/cos, \texttt{is\_weekend},
+\texttt{borough}, \texttt{trend\_3\_24}, \texttt{month}); the trees use the columns directly, with native categorical
+handling in XGBoost.
+
+\subsection{Historical mean}
+
+The forecast is the mean training target of the same (zone, day of week, hour). Two simpler references are also
+reported: the seasonal naive forecast (the value one week earlier, used as the MASE scale) and the mean of the same
+hour over the previous 8 weeks.
+
+\subsection{Linear regression with Ridge regularisation}
+
+\paragraph{One-hot zone.} \texttt{zone\_id} is turned into 263 indicator columns, so each zone gets its own
+intercept, i.e.\ its usual demand level (a zone fixed effect). Using the zone number as a numeric feature would
+impose a meaningless order on the zones.
+
+\paragraph{Estimation.} Ridge~\cite{hoerl1970} minimises $\lVert y - X\beta\rVert^2 + \alpha \lVert\beta\rVert^2$
+on standardised features with an unpenalised intercept. We solve it from the Gram matrix $X^\top X$
+($326 \times 326$, built in one pass over the data) with one Cholesky solve per $\alpha$: about 1~s per fit on 1.85
+million rows, against 5--7~s for the scikit-learn solvers, and the whole $\alpha$ path costs almost nothing once the
+Gram matrix exists.
+
+\paragraph{Effect of the regularisation parameter.} Table~\ref{tab:ridge_alpha} and Figure~\ref{fig:alpha} show the
+CV error against $\alpha$.
+
+\begin{table}[H]
+\centering
+\caption{Ridge: CV RMSE against the regularisation parameter $\alpha$.}
+\label{tab:ridge_alpha}
+\input{tables/tab_ridge_alpha}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.8\textwidth]{fig04_ridge_alpha_paths_yellow.png}
+\caption{Ridge and Lasso validation RMSE against $\alpha$ (yellow, 5 folds).}
+\label{fig:alpha}
+\end{figure}
+
+\begin{itemize}
+\item With 1.1--1.9 million training rows and 326 columns ($n \gg p$), shrinkage does not improve accuracy: the
+curve is flat up to $\alpha \approx 10^3$ and rises once the penalty dominates the data.
+\item Regularisation matters for the \emph{coefficients}. The lag, rolling and neighbour features are strongly
+collinear (variance inflation factor up to 619 for \texttt{roll\_mean\_3} in yellow). At small $\alpha$, collinear
+features receive offsetting coefficients of opposite sign; by $\alpha \approx 10^4$ these sign flips are gone at a
+cost of 0.6\% in RMSE (Figure~\ref{fig:coef}).
+\end{itemize}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.75\textwidth]{fig05_ridge_coef_paths_yellow.png}
+\caption{Ridge coefficient paths, yellow, fold 5.}
+\label{fig:coef}
+\end{figure}
+
+\subsection{Lasso}
+
+The Lasso~\cite{tibshirani1996} replaces the squared penalty by $\alpha\lVert\beta\rVert_1$, which sets some
+coefficients exactly to zero. It is fitted by coordinate descent on the same Gram matrix, warm-started along the
+$\alpha$ path. CV again prefers the smallest $\alpha$ (almost ordinary least squares), so we report the
+\emph{one-standard-error} $\alpha$: the largest $\alpha$ whose CV error is within one standard error of the best
+(yellow 0.0056, FHVHV 0.001). It keeps a stable core in every fold (\texttt{same\_hour\_8wk\_mean}, \texttt{lag\_1},
+\texttt{lag\_24}, \texttt{lag\_168}, \texttt{roll\_mean\_24}, \texttt{nbr\_anom\_3h}, \texttt{zone\_rel\_speed}) and
+drops redundant columns. For yellow it also sets all 299 one-hot coefficients (zone, hour, day of week, weather
+type) to zero at the 1-SE $\alpha$: after standardisation, a single indicator has small variance and pays a large
+L1 price, and the zone and time-of-week level is carried by \texttt{same\_hour\_8wk\_mean} instead.
+
+\subsection{Random forest}
+
+A random forest~\cite{breiman2001} averages many deep trees, each grown on a bootstrap sample of rows and choosing
+each split from a random subset of features. It was tuned on the 20\% subsample with one-factor sweeps of
+\texttt{max\_features}, \texttt{min\_samples\_leaf} and \texttt{max\_samples}, then the number of trees
+(Figure~\ref{fig:rf}). For each parameter we used the cheapest value within 0.0005 RMSE of the best.
+Table~\ref{tab:rf} gives the final settings.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig06_rf_tuning.png}
+\caption{Random forest tuning on the 20\% subsample.}
+\label{fig:rf}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Random forest settings.}
+\label{tab:rf}
+\input{tables/tab_rf_params}
+\end{table}
+
+\subsection{XGBoost}
+
+Gradient boosting builds trees one after another; each new tree is fitted to the gradient of the loss left by the
+current ensemble. XGBoost~\cite{chen2016} adds a regularised objective and second-order (gradient and Hessian)
+updates. We used the histogram method and native categorical splits for zone, borough and weather type. Each
+hyperparameter was first swept one at a time around a base configuration on the 20\% subsample, extending the
+range when the optimum was at an edge (Figure~\ref{fig:sweeps}); a random search re-centred on the sweep results
+then gave the final values (Table~\ref{tab:xgb}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig07_xgb_sweeps.png}
+\caption{XGBoost one-factor sweeps: change in CV RMSE against the base configuration (20\% subsample).}
+\label{fig:sweeps}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Final XGBoost settings.}
+\label{tab:xgb}
+\input{tables/tab_xgb_params}
+\end{table}
+
+The brief asks what each parameter does:
+\begin{description}
+\item[Number of trees.] The number of boosting rounds. It is chosen by early stopping: the last two weeks of
+each training window are held out in time order, training stops after 50 rounds without improvement, and the model
+is refitted on the full window. The final 2023 model uses the mean early-stopping round over the five folds. The
+cap of 6{,}000 rounds was never reached (a first run with a 2{,}000 cap was).
+\item[Learning rate.] The learning rate $\eta$ shrinks the leaf values of each new tree before it is added, so the
+ensemble is $F_m = F_{m-1} + \eta f_m$. Each tree then corrects only part of the remaining error; a smaller $\eta$
+needs more trees but gives a smoother fit. In the sweep, smaller was better (yellow: 0.02 gave $-0.0024$ against 0.1).
+\item[Maximum depth.] The longest path from the root to a leaf, which limits the order of feature interactions a
+tree can represent. Shallow trees (depth 3--4) were best and depth 12 was worst.
+\item[Minimum child weight.] The minimum sum of Hessians in a leaf. For squared error the Hessian is 1 per row, so
+it is the minimum number of rows per leaf. Larger values helped, especially for FHVHV.
+\item[Row and column subsampling.] \texttt{subsample} gives each tree a random fraction of the rows (stochastic
+gradient boosting~\cite{friedman2002}); \texttt{colsample\_bytree} gives each tree a random fraction of the features.
+Both reduce variance and make successive trees less correlated. Row subsampling had a small effect ($\pm 0.001$);
+column fractions of 0.4--0.6 were slightly better than 0.8--1.0.
+\item[L1 and L2 leaf-weight regularisation.] The objective adds $\gamma T + \tfrac12\lambda\sum_j w_j^2 + \alpha\sum_j |w_j|$
+over the $T$ leaves with weights $w_j$. With $G_j$ and $H_j$ the sums of gradients and Hessians in leaf $j$, the
+optimal weight becomes $w_j = -\operatorname{sign}(G_j)\max(|G_j| - \alpha, 0)/(H_j + \lambda)$: $\lambda$ shrinks leaves
+with few rows toward zero and $\alpha$ sets leaves with a small gradient sum exactly to zero. Larger $\lambda$ helped
+(up to 2{,}000 for FHVHV); $\alpha$ was best around 5--20. $\gamma$ is the minimum loss reduction required to split.
+\end{description}
+The common pattern is that shallow, strongly regularised trees with a small learning rate generalise best.
+
+\subsection{Target of the tree models}
+
+Trees cannot predict outside the range of training targets, and yellow demand grew. We therefore planned to let
+the trees learn the residual $y - \texttt{same\_hour\_8wk\_mean}$, with a rule fixed in advance: use the absolute
+target only if it is better in 5 of 5 folds. It was better in all 20 comparisons (Table~\ref{tab:target}), so the
+final trees use the absolute target. The hyperparameter search had been run with the residual target; we re-checked
+the settings with the absolute target (change a setting only if it gains more than 0.001 CV RMSE). Only the FHVHV
+random forest changed (\texttt{max\_features} from 1.0 to 0.33; CV 0.2387 to 0.2353).
+
+\begin{table}[H]
+\centering
+\caption{Residual versus absolute target, full-data CV RMSE (decided on 2023 only).}
+\label{tab:target}
+\input{tables/tab_target}
+\end{table}

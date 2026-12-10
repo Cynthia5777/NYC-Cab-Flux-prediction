@@ -1,0 +1,140 @@
+\section{Results}
+\label{sec:results}
+
+\subsection{Overall accuracy}
+
+Table~\ref{tab:main} gives the RMSE of every model in 2023 CV and on the 2024 test. Each step up the model ladder
+helps, except Lasso, whose 1-SE $\alpha$ trades a little accuracy for a sparser model. XGBoost is the best model
+for both services, in CV and on 2024, and the ranking of the five models is the same in both periods
+(Figure~\ref{fig:ladder}).
+
+\begin{table}[H]
+\centering
+\caption{RMSE of $\log(1+\text{pickups})$, six empty zones excluded. CV: mean over the 5 folds (standard deviation over folds).
+Best of the five main models in bold.}
+\label{tab:main}
+\input{tables/tab_main_rmse}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig08_model_ladder.png}
+\caption{RMSE of each model, 2023 CV against the 2024 test.}
+\label{fig:ladder}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Other metrics on the 2024 test (empty zones excluded). Left four columns: yellow; right four: FHVHV.
+MAE trips: MAE in pickups per zone-hour. Rel.\ MAE: MAE divided by the seasonal naive MAE on the same rows.}
+\label{tab:metrics}
+\footnotesize
+\setlength{\tabcolsep}{4pt}
+\input{tables/tab_metrics_2024}
+\end{table}
+
+\paragraph{MASE above 1 for yellow 2024.} Every yellow model has a 2024 MASE above 1 (XGBoost 1.046), because the
+MASE denominator is the seasonal naive error \emph{in 2023}, and 2024 is harder for every forecaster: the seasonal
+naive RMSE itself rises from 0.440 to 0.510. On the same 2024 rows, XGBoost's MAE is 21\% below the seasonal
+naive (relative MAE 0.793). Both numbers are correct; they answer different questions.
+
+\paragraph{Are the differences real?} Diebold--Mariano tests~\cite{diebold1995} on daily mean squared errors
+(Newey--West variance, 7 lags) reject equal accuracy of XGBoost against every other model (Table~\ref{tab:dm}).
+
+\begin{table}[H]
+\centering
+\caption{Diebold--Mariano tests, XGBoost against each model, 366 days of 2024. Left: yellow; right: FHVHV.
+Days better: share of days on which XGBoost has the lower MSE.}
+\label{tab:dm}
+\input{tables/tab_dm}
+\end{table}
+
+\subsection{Error by borough, hour and demand level}
+
+\begin{table}[H]
+\centering
+\caption{2024 RMSE by borough. Best per row in bold.}
+\label{tab:borough}
+\small
+\input{tables/tab_borough_2024}
+\end{table}
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=\textwidth]{fig09_rmse_by_hour.png}
+\caption{2024 RMSE by hour of day.}
+\label{fig:hour}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{2024 RMSE by demand level (actual pickups in the zone-hour). Best per row in bold.}
+\label{tab:demand}
+\small
+\input{tables/tab_demand_2024}
+\end{table}
+
+\tbw{discussion. Facts to use: XGBoost is best in most boroughs; Staten Island is easy for yellow (almost no
+demand); all models are worst in the yellow morning ramp (06--09) and in FHVHV night hours (01--04). Demand slices
+are defined on the actual value, so the low bins favour under-prediction by construction; trees win at 0 and 20+
+trips, Ridge wins for yellow 1--19 trips.}
+
+\subsection{Unusually busy periods}
+
+\begin{table}[H]
+\centering
+\caption{2024 RMSE in busy periods and on special days. Best per row in bold.}
+\label{tab:busy}
+\small
+\input{tables/tab_busy_2024}
+
+\medskip
+\input{tables/tab_surge_2024}
+
+\medskip
+\input{tables/tab_daytype_2024}
+\end{table}
+
+\tbw{discussion. Facts to use: city-wide busy hours are not harder than other hours; zone surges are hard for
+every model and all under-predict them; federal holidays are the hardest day type and the one where XGBoost gains
+most over Ridge.}
+
+\subsection{Which features matter}
+
+We use two complementary measures on XGBoost: permutation importance (how much the fitted model \emph{relies} on
+a feature, Figure~\ref{fig:importance}) and drop-a-group-and-refit ablation (the \emph{unique} information a group
+adds, Table~\ref{tab:ablation}).
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.85\textwidth]{fig10_importance_yellow.png}
+\caption{Permutation importance, yellow, fold 5.}
+\label{fig:importance}
+\end{figure}
+
+\begin{table}[H]
+\centering
+\caption{Feature-group ablation, XGBoost (learning rate 0.1): change in CV RMSE when the group is removed
+(folds in which removal made the model worse).}
+\label{tab:ablation}
+\input{tables/tab_ablation}
+\end{table}
+
+\tbw{discussion. Facts to use: \texttt{same\_hour\_8wk\_mean} dominates the importance, then \texttt{lag\_1};
+the rolling group has high importance but little unique information, because lags and calendar can rebuild it;
+congestion is within noise; removing weather improves CV slightly, which was seen after the feature set was locked,
+so the main results keep feature set v1.}
+
+\subsection{From 2023 to 2024}
+
+FHVHV errors in 2024 are slightly below CV for every model. Yellow errors rise by about 0.05 for every model,
+including the parameter-free seasonal naive. Yellow mean $\log(1+\text{pickups})$ per zone-hour rose by 0.107
+(largest in Brooklyn) and annual pickups by 7.7\%. Yellow XGBoost under-predicts in every month of 2024
+(Figure~\ref{fig:bias}); the cause was not tested.
+
+\begin{figure}[H]
+\centering
+\includegraphics[width=0.9\textwidth]{fig11_monthly_bias_2024.png}
+\caption{Monthly mean bias (prediction minus actual) on 2024.}
+\label{fig:bias}
+\end{figure}
