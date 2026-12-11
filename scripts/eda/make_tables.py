@@ -44,16 +44,17 @@ lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 (OUT / "tab_cv_checks.tex").write_text("\n".join(lines) + "\n")
 
 # ---------- ablation ----------
-cols = [("yellow", "ridge"), ("yellow", "hgb"), ("fhvhv", "ridge")]
+cols = [("yellow", "ridge"), ("yellow", "hgb"), ("fhvhv", "ridge"), ("fhvhv", "hgb")]
 data = {c: read(CV / f"ablation_{c[0]}_{c[1]}.csv") for c in cols}
 groups = ["zone", "calendar", "holidays", "lags", "rolling", "neighbors", "weather", "dropoffs", "congestion"]
 lines = [r"\begin{table}[H]\centering\small",
          r"\caption{Feature-group ablation, 5-fold CV, RMSE excluding empty zones. First row: RMSE with every default"
          r" group. Other rows: change in RMSE when the group is removed (positive = the group helps), and in brackets"
          r" the number of folds (of 5) that got worse.}",
-         r"\label{tab:ablation}", r"\begin{tabular}{@{}lrrr@{}}", r"\toprule",
-         r" & \multicolumn{2}{c}{Yellow} & FHVHV \\ \cmidrule(lr){2-3}\cmidrule(l){4-4}",
-         r"Group removed & Ridge & HGB & Ridge \\", r"\midrule"]
+         r"\label{tab:ablation}", r"\begin{tabular}{@{}lrrrr@{}}", r"\toprule",
+         r" & \multicolumn{2}{c}{Yellow} & \multicolumn{2}{c}{FHVHV} \\ \cmidrule(lr){2-3}\cmidrule(l){4-5}",
+         r"Group removed & Ridge & HGB & Ridge & HGB \\", r"\midrule"]
+GROUP_NAMES = {"neighbors": "Neighbours", "dropoffs": "Drop-offs"}
 def cell(c, g):
     d = data[c]
     if d is None:
@@ -69,7 +70,7 @@ def cell(c, g):
     return f"{r.rmse_excl_empty - base.rmse_excl_empty:+.4f} ({worse})"
 lines.append("None (all default groups) & " + " & ".join(cell(c, None) for c in cols) + r" \\ \midrule")
 for g in groups:
-    lines.append(f"{g.capitalize()} & " + " & ".join(cell(c, g) for c in cols) + r" \\")
+    lines.append(f"{GROUP_NAMES.get(g, g.capitalize())} & " + " & ".join(cell(c, g) for c in cols) + r" \\")
 lines += [r"\bottomrule", r"\end{tabular}", r"\end{table}"]
 (OUT / "tab_ablation.tex").write_text("\n".join(lines) + "\n")
 print(open(OUT / "tab_ablation.tex").read())
