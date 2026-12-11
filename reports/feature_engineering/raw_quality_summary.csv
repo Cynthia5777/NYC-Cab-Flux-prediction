@@ -1,0 +1,4 @@
+fleet,raw_rows,exact_duplicates_removed,matched_reversals_removed,outside_nominal_month_or_missing_time,invalid_pickup_zone,retained_pickups
+fhvhv,471960468,4041,0,0,20320,471936107
+green,1447278,0,4266,302,4084,1438626
+yellow,79479946,6,871385,1143,525592,78081820

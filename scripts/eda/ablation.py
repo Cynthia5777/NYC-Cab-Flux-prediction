@@ -5,6 +5,7 @@ Each run drops one default feature group and re-scores. HGB uses learning_rate 0
 time-based early stopping (last 14 training days) to keep the 11 x 5 fits affordable;
 every variant uses the same settings, so differences are comparable.
 """
+import os
 import sys
 import time
 from pathlib import Path
@@ -48,6 +49,11 @@ class TimeES(BaseEstimator, RegressorMixin):
     def predict(self, X):
         return self.m_.predict(X)
 
+
+# Optional: ABLATION_ONLY="all default features|without rolling" runs only the listed variants.
+_only = os.environ.get("ABLATION_ONLY")
+if _only:
+    variants = {k: v for k, v in variants.items() if k in _only.split("|")}
 
 rows = []
 out_csv = OUT / f"ablation_{SERVICE}_{KIND}.csv"
