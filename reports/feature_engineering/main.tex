@@ -39,7 +39,7 @@ yellow taxis and high-volume for-hire vehicles (FHVHV, i.e.\ Uber and Lyft). Thi
 happens before a model is chosen: the raw data and how they were cleaned into a dense zone$\times$hour panel, a
 data-quality audit, an exploratory analysis whose findings each motivate a feature, the feature table (39 model inputs),
 and checks of that feature set: a feature-group ablation for Ridge and gradient boosting, targeted cross-validation
-(CV) experiments, a test of neighbour definitions, and a 2023$\to$2024 drift analysis. Importance and ablation of the
+(CV) experiments and a test of neighbour definitions. Importance and ablation of the
 final models are reported with the modelling results. All model selection uses five expanding-window folds inside 2023; the 2024 test
 year is never used to choose anything.
 \end{abstract}
@@ -186,9 +186,9 @@ Exact duplicate rows & FHVHV & 4,041 pairs (20 Aug 2023 Lyft; 23 Oct--6 Nov 2023
 \addlinespace
 Recording gap & Yellow & 83 hours, 2023-09-21 13:00 to 09-25 00:00 (21,829 cells), about 95\% of trips missing & Target set to missing; features seasonally filled from one week earlier; \code{imputed} flag (238,278 yellow rows read a filled gap or DST hour) \\
 \addlinespace
-Out-of-month timestamps & All & A few records per file; the count was not logged by the pipeline and the raw files are not in the repository & Trips outside the file's own month dropped \\
+Out-of-month or missing pickup time & All & Yellow 1,143; FHVHV 0; green 302 (2023--2024) & Trips outside the file's own month dropped \\
 \addlinespace
-Unknown zones 264/265 & All & Not logged & Dropped \\
+Unknown zones (pickup zone outside 1--263, i.e.\ 264/265) & All & Yellow 525,592 (0.66\% of raw rows); FHVHV 20,320; green 4,084 & Dropped \\
 \addlinespace
 DST spring hour & All & 2 hours (526 cells) & Treated as a gap \\
 DST fall hour & All & 2 hours (526 cells) & Counts halved for features; excluded as a target \\
@@ -202,6 +202,12 @@ Empty zones & All & 6 zones with essentially no pickups (Section~\ref{sec:setup}
 \end{tabularx}
 \end{table}
 
+\paragraph{Retention.} Applying the trip-level rules in order (duplicates, fare reversals, out-of-month times,
+unknown zones) to the 24 monthly files of 2023--2024 keeps 78,081,820 of 79,479,946 raw yellow rows (98.24\%),
+471,936,107 of 471,960,468 FHVHV rows (99.99\%) and 1,438,626 of 1,447,278 green rows (99.40\%). The retained counts
+equal the panel totals exactly. Counts: \code{reports/feature\_engineering/raw\_quality\_summary.csv}, from
+\code{scripts/audit\_trip\_quality.py} on the \code{codex/completed-five-part-project} branch.
+
 \paragraph{Integrity check.} An independent recount of one raw month (green, January 2023) with the same rules
 matches the panel exactly (67,837 trips), and the per-service row counts, totals and SHA-256 hashes of the processed panels are recorded.
 
@@ -210,7 +216,7 @@ matches the panel exactly (67,837 trips), and the per-service row counts, totals
 \label{sec:eda}
 
 The EDA uses 2023 for anything that informs a modelling decision. 2024 appears only in descriptive year-over-year
-comparisons (Figure~\ref{fig:fig03_weekly_monthly_yoy}) and in the drift analysis of Section~\ref{sec:drift}.
+comparisons (Section~\ref{sec:eda-trend}).
 Each finding below ends with the feature decision it supports.
 
 \subsection{Target distribution}
@@ -230,6 +236,7 @@ late-night peak on Friday and Saturday), so hour and day interact.
 categorical (Section~\ref{sec:cv-checks}).
 
 \subsection{Trend and year-over-year change}
+\label{sec:eda-trend}
 \fig{fig03_weekly_monthly_yoy}{Weekly totals, monthly totals and year-over-year change by month.}
 Average daily pickups grew 6.4\% for yellow taxis from 2023 to 2024 (September $+13\%$, inflated by the 2023
 gap) and 2.7\% for FHVHV. These are growth rates of the daily mean over complete days; the annual totals in
@@ -237,7 +244,19 @@ Table~\ref{tab:panels} ($+7.7\%$ and $+3.0\%$) are higher because 2024 is a leap
 depressed by the recording gap. A model trained on 2023 levels would under-forecast 2024.
 \textit{Decision:} anchor the forecast on recent levels (\code{roll\_mean\_24}, \code{same\_hour\_8wk\_mean})
 rather than on long-run zone means, and drop \code{month} from linear models (a validation month never appears in
-its own training data). Section~\ref{sec:drift} quantifies how much this matters.
+its own training data).
+
+\paragraph{How much does 2024 shift?} This check compares distributions only; no model is fitted or scored on 2024,
+and nothing here changed a modelling decision. For yellow taxis, the Manhattan core (89\% of 2023 trips) grew 7.3\%,
+while small outer-borough volumes grew sharply (Brooklyn $+114\%$, Bronx $+92\%$; together under 1\% of trips).
+FHVHV growth is even across boroughs ($-1\%$ Manhattan to $+8\%$ Staten Island). The zone ranking hardly changes
+(log-scale correlation of zone means 0.996 yellow, 0.999 FHVHV). A baseline frozen at the 2023 hour-of-week profile
+falls short of 2024 demand by $0.11$ log units for yellow (up to $0.18$ in September) and $0.04$ for FHVHV, while the
+trailing 8-week mean keeps the offset it had in 2023. The population stability index (PSI) of every feature,
+2024 against 2023, stays below the 0.25 threshold for a large shift; only yellow \code{roll\_mean\_24} reaches 0.12,
+and every FHVHV feature is below 0.05. The 2024 shift is therefore mainly a change in level, not in the relationship
+between features and demand, which is what the adaptive level features are designed to absorb. How the final models
+perform under this shift is examined in the modelling results (\emph{From 2023 to 2024}).
 
 \subsection{Autocorrelation}
 \fig{fig04_acf}{Autocorrelation of $y$ and of the seasonal anomaly, averaged over busy zones.}
@@ -451,52 +470,5 @@ set used by all three neighbour features and re-scores Ridge.
 services (3\,km helps yellow on 5/5 folds, hurts FHVHV on 5/5; 5\,km the reverse). We keep the current
 definition. What the neighbours carry matters more than which zones count: the neighbour \emph{anomaly}
 \code{nbr\_anom\_3h} improves both services (Table~\ref{tab:cv-checks}).
-
-%=====================================================================
-\section{Distribution shift from 2023 to 2024}
-\label{sec:drift}
-
-The final test trains on 2023 and scores on 2024, so it matters how far 2024 drifts. This section compares
-distributions only: no model is fitted, tuned or scored on 2024, and nothing here changed a modelling decision.
-
-\fig{fig15_drift_borough}{Year-over-year change in pickups by borough (label: the borough's share of 2023
-pickups). EWR omitted (fewer than 0.1\% of trips).}
-For yellow taxis, the Manhattan core that carries 89\% of trips grew 7.3\%. Outer-borough yellow demand is
-small but changed sharply: Brooklyn $+114\%$ and the Bronx $+92\%$ (together under 1\% of 2023 trips).
-FHVHV growth is even across boroughs ($-1\%$ Manhattan to $+8\%$ Staten Island).
-
-\fig{fig16_drift_zones}{Mean hourly pickups per zone, 2024 against 2023 ($\log(1+x)$ scale). Dashed: no change.}
-The zone ranking is almost perfectly stable (log-scale correlation 0.996 yellow, 0.999 FHVHV), so zone fixed
-effects remain valid. For yellow, the low-volume zones sit systematically above the diagonal: the median zone
-grew 10\%, and 7 zones with at least one pickup per hour changed by more than 50\% (the largest: Crown Heights
-North $\times 2.3$, Williamsburg North Side $\times 1.8$). No FHVHV zone moved that much.
-
-\fig{fig17_drift_baseline_bias}{Monthly mean of $y$ minus two naive seasonal baselines, excluding the six empty
-zones. The trailing 8-week mean sits below zero in every month because it is $\log(1+\text{mean})$, which exceeds
-the mean of $\log(1+x)$ (Jensen's inequality); what matters is whether the offset moves.}
-This is the key result of the drift check. A baseline frozen at the 2023 hour-of-week profile drifts upward through
-2024 (yellow: mean bias $+0.11$ log units, up to $+0.18$ in September; FHVHV $+0.04$, up to $+0.09$), while the
-trailing 8-week mean keeps the same offset it had in 2023 ($-0.05$ yellow, $-0.02$ FHVHV). Level features
-that adapt, rather than zone means learnt once in 2023, absorb most of this shift.
-\textit{Implication:} for the final test, retrain on all of 2023 (as planned) and keep the adaptive level
-features; do not replace them with static zone-by-hour-of-week encodings.
-
-\fig{fig18_drift_psi}{Population stability index (PSI) of each numeric feature, 2024 against 2023, on 2023
-deciles. Below 0.1 is conventionally read as no material shift, above 0.25 as a large shift.}
-No feature crosses 0.25. Only yellow \code{roll\_mean\_24} reaches 0.12, the level shift above; every FHVHV
-feature stays below 0.05. Weather features move with the year's temperature (PSI 0.035), as expected. Calendar
-features have PSI 0 by construction. The 2024 shift is therefore mainly a change in level, not in the
-distribution of the inputs.
-
-\paragraph{What happened on the test year.} The modelling results (\emph{From 2023 to 2024}) measure the models' bias on 2024.
-The frozen baseline above corresponds to the historical-mean model there, which under-predicts yellow by 0.106 log
-units, the same size as the upward drift measured here. Ridge and random forest, which rely on the adaptive level
-features, stay close to unbiased ($+0.007$ and $-0.004$). The final XGBoost under-predicts yellow by 0.030 (every
-month negative, $-0.006$ to $-0.048$) and is almost unbiased in Manhattan ($-0.001$). Its bias is concentrated in the
-outer boroughs, where the share of zero-pickup hours fell most (Brooklyn 72.5\% to 57.5\%, bias $-0.054$; Bronx 85.8\% to
-76.5\%, bias $-0.040$). An XGBoost trained on the residual $y-\code{same\_hour\_8wk\_mean}$, which lets a moving
-baseline carry the level, has the same bias ($-0.030$). The XGBoost bias is therefore unlikely to come from the
-overall level shift; it is more consistent with the drop in zero-pickup hours in sparse zones. FHVHV biases stay
-within $\pm 0.005$ over the year for every learned model.
 
 \end{document}
